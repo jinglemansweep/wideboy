@@ -115,7 +115,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (32)
+#### Available effects (33)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -127,6 +127,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | bubbles | calm, particle | ocean |
 | cityscape | dark, energetic, nostalgic | neon |
 | conveyor | linear, retro | neon |
+| crackers | energetic, festive | sunset |
 | equalizer | energetic, retro | neon |
 | flappy | game, retro | neon |
 | gradient | abstract, calm | ocean |

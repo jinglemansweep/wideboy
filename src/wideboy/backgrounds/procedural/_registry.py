@@ -16,6 +16,7 @@ from .breakout import breakout
 from .bubbles import bubbles
 from .cityscape import cityscape
 from .conveyor import conveyor
+from .crackers import crackers
 from .equalizer import equalizer
 from .flappy import flappy
 from .gradient import gradient_scroll
@@ -76,6 +77,7 @@ EFFECTS = {
     strobe.name: strobe,
     santa.name: santa,
     snowflakes.name: snowflakes,
+    crackers.name: crackers,
 }
 
 

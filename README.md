@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-32 procedural background effects with tag-based selection and auto-rotation.
+33 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -63,6 +63,12 @@ Procedural neon city skyline. Tags: `nostalgic`, `energetic`, `dark`. Palette: `
 ![conveyor](docs/screenshots/conveyor.png)
 
 Scrolling conveyor belt. Tags: `linear`, `retro`. Palette: `neon`.
+
+### Crackers
+
+![crackers](docs/screenshots/crackers.png)
+
+Christmas crackers in shiny patterned foil are tugged in jerks until they snap, with a flash, sparks and confetti. The torn halves spin away and a little toy or gift pops out and tumbles off the screen. Two or three are on screen at once. Tags: `festive`, `energetic`. Palette: `sunset`.
 
 ### Equalizer
 
@@ -210,7 +216,7 @@ Sine-wave interference patterns. Tags: `abstract`, `calm`. Palette: `forest`.
 
 ## Features
 
-- **32 procedural effects** with tag-based selection and auto-rotation
+- **33 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
 - **Live control** from HA: on/off, brightness, effect, palette, tag filter, scene
@@ -245,7 +251,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # scene loader, factory, layer base
-    ├── backgrounds/          # image, slideshow, gif, procedural (32 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (33 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness
