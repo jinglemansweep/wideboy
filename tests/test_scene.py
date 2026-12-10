@@ -272,3 +272,39 @@ def test_build_widgets_clock_side_left_mirrors():
     clock, grid = build_widgets(_layout_scene(), clock_side="left")
     assert clock.position == (2, 0)
     assert grid.position == (128, 0)
+
+
+def test_resolve_position_center():
+    from wideboy.core.factory import _resolve_position
+
+    assert _resolve_position((0, 0), "top-center", 768, 64, 128, 64) == (320, 0)
+    assert _resolve_position((10, 0), "top-center", 768, 64, 128, 64) == (330, 0)
+    assert _resolve_position((0, 2), "bottom-center", 768, 64, 128, 32) == (320, 30)
+
+
+def _centered_grid_scene():
+    from wideboy.core.scene import WidgetDef
+
+    return SceneDef(
+        widgets=[
+            WidgetDef(type="clock", position=(2, 0), anchor="top-right"),
+            WidgetDef(
+                type="tile_grid",
+                position=(0, 0),
+                anchor="top-center",
+                settings={"columns": [[{"entity_id": "sensor.a"}], [{"entity_id": "sensor.b"}]]},
+            ),
+        ]
+    )
+
+
+def test_build_widgets_centered_grid_ignores_clock_side():
+    from wideboy.core.factory import build_widgets
+
+    right_clock, right_grid = build_widgets(_centered_grid_scene(), clock_side="right")
+    left_clock, left_grid = build_widgets(_centered_grid_scene(), clock_side="left")
+    centered_x = (768 - right_grid.content_size[0]) // 2
+    assert right_grid.position == (centered_x, 0)
+    assert left_grid.position == (centered_x, 0)
+    assert right_clock.position == (638, 0)
+    assert left_clock.position == (2, 0)

@@ -16,8 +16,8 @@ widgets:
     anchor: top-right
 
   - type: tile_grid
-    position: [128, 0]
-    anchor: top-right
+    position: [0, 0]
+    anchor: top-center
     settings:
       columns:
         # Column 1: Bin collections (collapse when not due)

@@ -118,19 +118,22 @@ def _resolve_position(
     content_height: int = 0,
 ) -> tuple[int, int]:
     x, y = position
-    match anchor:
-        case "top-right":
+    vertical, _, horizontal = anchor.partition("-")
+    match horizontal:
+        case "right":
             x = canvas_width - x - content_width
-        case "bottom-left":
-            y = canvas_height - y - content_height
-        case "bottom-right":
-            x = canvas_width - x - content_width
-            y = canvas_height - y - content_height
+        case "center":
+            x = (canvas_width - content_width) // 2 + x
+    if vertical == "bottom":
+        y = canvas_height - y - content_height
     return (x, y)
 
 
 def _mirror_anchor(anchor: str) -> str:
-    """Swap the horizontal side of an anchor (top-left <-> top-right, etc.)."""
+    """Swap the horizontal side of an anchor (top-left <-> top-right, etc.).
+
+    Center anchors are returned unchanged.
+    """
     if "left" in anchor:
         return anchor.replace("left", "right")
     if "right" in anchor:
@@ -157,7 +160,8 @@ def build_widgets(
     """Build widgets from the scene.
 
     If ``clock_side`` differs from the side the scene anchors the clock to,
-    the horizontal anchors of all widgets are mirrored.
+    the horizontal anchors of all widgets are mirrored. Center-anchored
+    widgets stay centered (their x offset is negated).
     """
     mirror = _needs_mirror(scene, clock_side)
     widgets = []
@@ -170,10 +174,12 @@ def build_widgets(
             logger.warning("Unknown widget type: %s", wdef.type)
             continue
         cw, ch = getattr(widget, "content_size", (0, 0))
-        anchor = _mirror_anchor(wdef.anchor) if mirror else wdef.anchor
-        widget.position = _resolve_position(
-            wdef.position, anchor, canvas_width, canvas_height, cw, ch
-        )
+        anchor, position = wdef.anchor, wdef.position
+        if mirror:
+            anchor = _mirror_anchor(anchor)
+            if anchor.endswith("-center"):
+                position = (-position[0], position[1])
+        widget.position = _resolve_position(position, anchor, canvas_width, canvas_height, cw, ch)
         widgets.append(widget)
     return widgets
 

@@ -38,7 +38,7 @@ Settings are loaded in precedence order, with later files overriding earlier one
 | `paths.fonts` | `fonts` | Font directory |
 | `brightness.background.default` | `1.0` | Background brightness multiplier |
 | `brightness.foreground.default` | `1.0` | Foreground brightness multiplier |
-| `layout.clock_side` | `right` | `right` or `left`; `left` mirrors the widget layout (see [Clock](#clock)) |
+| `layout.clock_side` | `right` | `right` or `left`; `left` mirrors side-anchored widgets (see [Clock](#clock)) |
 | `effect_tags` | `{}` | Extra tags per effect (see [Custom effect tags](#custom-effect-tags)) |
 
 ## Scene format
@@ -207,6 +207,8 @@ effect_tags:
 
 ### Widgets
 
+Each widget has a `position: [x, y]` offset and an `anchor` the offset is measured from: `top-left` (default), `top-center`, `top-right`, `bottom-left`, `bottom-center` or `bottom-right`. With a `center` anchor the widget is centered horizontally and `x` shifts it from the center.
+
 #### Clock
 
 ```yaml
@@ -223,7 +225,7 @@ widgets:
       font_date: fonts/white-rabbit.ttf
 ```
 
-The clock's side of the display is set by `layout.clock_side` in settings (`right` by default). When it differs from the side the scene anchors the clock to, every widget's horizontal anchor is mirrored (`top-right` <-> `top-left`, keeping offsets), so the tile grid stays beside the clock:
+The clock's side of the display is set by `layout.clock_side` in settings (`right` by default). When it differs from the side the scene anchors the clock to, every widget's horizontal anchor is mirrored (`top-right` <-> `top-left`, keeping offsets). Center-anchored widgets, such as the default tile grid, stay centered:
 
 ```yaml
 # settings.local.yml
@@ -236,8 +238,8 @@ layout:
 ```yaml
 widgets:
   - type: tile_grid
-    position: [128, 0]
-    anchor: top-right
+    position: [0, 0]
+    anchor: top-center
     settings:
       columns:
         - - entity_id: sensor.temperature
