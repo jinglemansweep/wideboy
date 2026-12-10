@@ -28,6 +28,7 @@ from .plasma import plasma
 from .polyhedrons import polyhedrons
 from .primes import primes
 from .rings import rings
+from .santa import santa
 from .scanlines import scanlines
 from .slosh import slosh
 from .snow import snow
@@ -72,6 +73,7 @@ EFFECTS = {
     flappy.name: flappy,
     solar.name: solar,
     strobe.name: strobe,
+    santa.name: santa,
 }
 
 

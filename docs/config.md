@@ -110,12 +110,12 @@ backgrounds:
 
 #### Available tags
 
-`abstract`, `calm`, `dark`, `energetic`, `game`, `geometric`, `linear`,
-`liquid`, `nature`, `nostalgic`, `particle`, `retro`
+`abstract`, `calm`, `dark`, `energetic`, `festive`, `game`, `geometric`,
+`linear`, `liquid`, `nature`, `nostalgic`, `particle`, `retro`
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (30)
+#### Available effects (31)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -139,6 +139,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | polyhedrons | dark, geometric, particle | neon |
 | primes | calm, dark, geometric | neon |
 | rings | calm, geometric | sunset |
+| santa | calm, festive, nostalgic | ocean |
 | scanlines | dark, retro | neon |
 | solar | calm, dark, nature | mono |
 | slosh | calm, liquid | ocean |
