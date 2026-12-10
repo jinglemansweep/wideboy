@@ -88,9 +88,7 @@ class _TrenchEffect(Effect):
             "world_z": world_z,
             "side": int(rng.choice([-1, 1])),
             "protr": float(rng.uniform(self._PROTR_MIN, self._PROTR_MAX)),
-            "barrel": float(
-                rng.uniform(self._BARREL_LEN_MIN, self._BARREL_LEN_MAX)
-            )
+            "barrel": float(rng.uniform(self._BARREL_LEN_MIN, self._BARREL_LEN_MAX))
             if rng.random() < self._BARREL_PROB
             else 0.0,
         }
@@ -117,12 +115,7 @@ class _TrenchEffect(Effect):
         ad = np.abs(dx)
         zw_w = (self._FOCAL_X * self._T / np.maximum(ad, 1e-3)).astype(np.float32)
         yw_w = (self._CAM_H - dy * zw_w / self._FOCAL_Y).astype(np.float32)
-        wall_valid = (
-            (yw_w >= 0.0)
-            & (yw_w <= self._WALL_TOP)
-            & (zw_w > 0.0)
-            & (zw_w < 30.0)
-        )
+        wall_valid = (yw_w >= 0.0) & (yw_w <= self._WALL_TOP) & (zw_w > 0.0) & (zw_w < 30.0)
         wall_mask = (wall_valid & ~floor_mask).astype(bool)
         sky_mask = (~floor_mask & ~wall_mask).astype(bool)
 
@@ -193,8 +186,13 @@ class _TrenchEffect(Effect):
 
     @staticmethod
     def _edge_h(
-        frame: np.ndarray, y: float, x0: float, x1: float,
-        color: np.ndarray, w: int, h: int,
+        frame: np.ndarray,
+        y: float,
+        x0: float,
+        x1: float,
+        color: np.ndarray,
+        w: int,
+        h: int,
     ) -> None:
         iy = int(round(y))
         if not (0 <= iy < h):
@@ -206,8 +204,13 @@ class _TrenchEffect(Effect):
 
     @staticmethod
     def _edge_v(
-        frame: np.ndarray, x: float, y0: float, y1: float,
-        color: np.ndarray, w: int, h: int,
+        frame: np.ndarray,
+        x: float,
+        y0: float,
+        y1: float,
+        color: np.ndarray,
+        w: int,
+        h: int,
     ) -> None:
         ix = int(round(x))
         if not (0 <= ix < w):
@@ -217,9 +220,7 @@ class _TrenchEffect(Effect):
         if iy1 > iy0:
             frame[iy0:iy1, ix] = np.maximum(frame[iy0:iy1, ix], color)
 
-    def _pt(
-        self, frame: np.ndarray, x: int, y: int, color: np.ndarray, w: int, h: int
-    ) -> None:
+    def _pt(self, frame: np.ndarray, x: int, y: int, color: np.ndarray, w: int, h: int) -> None:
         if 0 <= x < w and 0 <= y < h:
             frame[y, x] = np.maximum(frame[y, x], color)
 
@@ -261,30 +262,26 @@ class _TrenchEffect(Effect):
         def P(x: float, y: float) -> tuple[float, float]:
             return (x + ox, y + oy)
 
-        pygame.draw.polygon(
-            surf, dark, [P(-3, 1), P(-3, 8), P(-17, 11), P(-18, 4)]
-        )
-        pygame.draw.polygon(
-            surf, dark, [P(3, 1), P(3, 8), P(17, 11), P(18, 4)]
-        )
-        pygame.draw.polygon(
-            surf, body_sh, [P(-3, -10), P(-3, -3), P(-17, -11), P(-18, -5)]
-        )
-        pygame.draw.polygon(
-            surf, body_sh, [P(3, -10), P(3, -3), P(17, -11), P(18, -5)]
-        )
-        pygame.draw.polygon(
-            surf, very_dark, [P(-18, -5), P(-18, 4), P(-20, 4), P(-20, -5)]
-        )
-        pygame.draw.polygon(
-            surf, very_dark, [P(18, -5), P(18, 4), P(20, 4), P(20, -5)]
-        )
+        pygame.draw.polygon(surf, dark, [P(-3, 1), P(-3, 8), P(-17, 11), P(-18, 4)])
+        pygame.draw.polygon(surf, dark, [P(3, 1), P(3, 8), P(17, 11), P(18, 4)])
+        pygame.draw.polygon(surf, body_sh, [P(-3, -10), P(-3, -3), P(-17, -11), P(-18, -5)])
+        pygame.draw.polygon(surf, body_sh, [P(3, -10), P(3, -3), P(17, -11), P(18, -5)])
+        pygame.draw.polygon(surf, very_dark, [P(-18, -5), P(-18, 4), P(-20, 4), P(-20, -5)])
+        pygame.draw.polygon(surf, very_dark, [P(18, -5), P(18, 4), P(20, 4), P(20, -5)])
         pygame.draw.polygon(
             surf,
             body,
             [
-                P(0, -16), P(2, -11), P(4, -2), P(4, 7), P(2, 13),
-                P(0, 15), P(-2, 13), P(-4, 7), P(-4, -2), P(-2, -11),
+                P(0, -16),
+                P(2, -11),
+                P(4, -2),
+                P(4, 7),
+                P(2, 13),
+                P(0, 15),
+                P(-2, 13),
+                P(-4, 7),
+                P(-4, -2),
+                P(-2, -11),
             ],
         )
         pygame.draw.polygon(
@@ -328,9 +325,7 @@ class _TrenchEffect(Effect):
                 frame[gy[iy, ix], gx[iy, ix]] * (1.0 - a) + arr3[iy, ix] * a
             )
 
-    def _spawn_laser(
-        self, w: int, h: int, cx: float, horizon: int, ship_x: float
-    ) -> None:
+    def _spawn_laser(self, w: int, h: int, cx: float, horizon: int, ship_x: float) -> None:
         if ship_x - cx > 0.12 * self._ship_x_range:
             side = -1
         elif ship_x - cx < -0.12 * self._ship_x_range:
@@ -497,9 +492,7 @@ class _TrenchEffect(Effect):
                 sx_tip = SX(x_tip, cz)
                 thick = max(1.0, s * 2.2)
                 x0b, x1b = (sx_tip, sx_inner) if sgn < 0 else (sx_inner, sx_tip)
-                self._fill(
-                    frame, x0b, sy_bar - thick, x1b, sy_bar + thick, acc * bright, w, h
-                )
+                self._fill(frame, x0b, sy_bar - thick, x1b, sy_bar + thick, acc * bright, w, h)
                 self._pt(frame, int(round(sx_tip)), int(round(sy_bar)), hi, w, h)
 
         push = 0.0
@@ -540,9 +533,7 @@ class _TrenchEffect(Effect):
         bank = max(
             -self._SHIP_BANK_MAX, min(self._SHIP_BANK_MAX, -self._ship_vel * self._SHIP_BANK_K)
         )
-        raw_bob = (
-            math.sin(t * 1.6) * 2.6 + math.sin(t * 0.7 + 2.1) * 1.6 + self._v_wander
-        )
+        raw_bob = math.sin(t * 1.6) * 2.6 + math.sin(t * 0.7 + 2.1) * 1.6 + self._v_wander
         bob = max(-2.0, min(6.0, raw_bob + 1.5))
         self._draw_ship(frame, ship_sx, ship_sy, palette, bank, bob, t, w, h)
 

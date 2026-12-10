@@ -114,7 +114,7 @@ class _OutrunEffect(Effect):
         peak = 0.0
         for s in range(0, 50000, 5):
             peak = max(peak, abs(self._curve_raw(float(s))))
-        return 1.0 / (peak ** self._CURVE_POW)
+        return 1.0 / (peak**self._CURVE_POW)
 
     def _curve_value(self, scroll: float) -> float:
         raw = self._curve_raw(scroll)
@@ -163,9 +163,7 @@ class _OutrunEffect(Effect):
         yaw_deg: float,
         tilt_deg: float,
     ) -> None:
-        surf = pygame.Surface(
-            (self._CAR_CANVAS_W, self._CAR_CANVAS_H), pygame.SRCALPHA
-        )
+        surf = pygame.Surface((self._CAR_CANVAS_W, self._CAR_CANVAS_H), pygame.SRCALPHA)
         scx = self._CAR_CANVAS_W / 2.0
         scy = self._CAR_SCY
 
@@ -198,14 +196,18 @@ class _OutrunEffect(Effect):
         # Stable ground line: rear-wheel contact at yaw 0 (anchors vertical placement)
         rear_cz = self._CAR_CAM_D - (HL - 6.0)
         ground_ref = (
-            self._CAR_SCY
-            + self._CAR_FOCAL * self._CAR_CAM_Y / rear_cz
-            + self._CAR_WHEEL_R_MAX
+            self._CAR_SCY + self._CAR_FOCAL * self._CAR_CAM_Y / rear_cz + self._CAR_WHEEL_R_MAX
         )
         body = np.array(
             [
-                [-HW, BY0, -HL], [HW, BY0, -HL], [HW, BY1, -HL], [-HW, BY1, -HL],
-                [-HW, BY0, HL], [HW, BY0, HL], [HW, BY1, HL], [-HW, BY1, HL],
+                [-HW, BY0, -HL],
+                [HW, BY0, -HL],
+                [HW, BY1, -HL],
+                [-HW, BY1, -HL],
+                [-HW, BY0, HL],
+                [HW, BY0, HL],
+                [HW, BY1, HL],
+                [-HW, BY1, HL],
             ],
             dtype=np.float64,
         )
@@ -214,8 +216,14 @@ class _OutrunEffect(Effect):
         CY0, CY1 = BY1, 20.0
         cabin = np.array(
             [
-                [-CW, CY0, CZ0], [CW, CY0, CZ0], [CW, CY1, CZ0], [-CW, CY1, CZ0],
-                [-CW, CY0, CZ1], [CW, CY0, CZ1], [CW, CY1, CZ1], [-CW, CY1, CZ1],
+                [-CW, CY0, CZ0],
+                [CW, CY0, CZ0],
+                [CW, CY1, CZ0],
+                [-CW, CY1, CZ0],
+                [-CW, CY0, CZ1],
+                [CW, CY0, CZ1],
+                [CW, CY1, CZ1],
+                [-CW, CY1, CZ1],
             ],
             dtype=np.float64,
         )
@@ -246,15 +254,11 @@ class _OutrunEffect(Effect):
         # Wheels at the four corners, just outside the body
         for wsx in (-1.0, 1.0):
             for wsz in (-1.0, 1.0):
-                wpt = rot(
-                    np.array([[wsx * (HW + 1.0), 0.0, wsz * (HL - 6.0)]], dtype=np.float64)
-                )
+                wpt = rot(np.array([[wsx * (HW + 1.0), 0.0, wsz * (HL - 6.0)]], dtype=np.float64))
                 wproj = self._project(wpt, scx, scy)[0]
                 depth = float(wpt[0, 2])
                 cz_w = max(depth + self._CAR_CAM_D, 0.1)
-                r = min(
-                    self._CAR_WHEEL_R_MAX, max(3, int(self._CAR_FOCAL * 4.5 / cz_w))
-                )
+                r = min(self._CAR_WHEEL_R_MAX, max(3, int(self._CAR_FOCAL * 4.5 / cz_w)))
                 items.append((depth, "wheel", (wproj, r)))
 
         # Tail lights, just proud of the rear face (toward the camera)
@@ -285,9 +289,7 @@ class _OutrunEffect(Effect):
 
         # Alpha-blend the car sprite into the numpy frame
         arr3 = pygame.surfarray.array3d(surf).transpose(1, 0, 2).astype(np.float32)
-        alpha = (
-            pygame.surfarray.array_alpha(surf).transpose(1, 0).astype(np.float32) / 255.0
-        )
+        alpha = pygame.surfarray.array_alpha(surf).transpose(1, 0).astype(np.float32) / 255.0
         ch2, cw2 = arr3.shape[:2]
         x0 = car_x - cw2 // 2
         y0 = (h - 1) - int(round(ground_ref))
