@@ -115,7 +115,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (31)
+#### Available effects (32)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -144,6 +144,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | solar | calm, dark, nature | mono |
 | slosh | calm, liquid | ocean |
 | snow | calm, particle | mono |
+| snowflakes | calm, festive, nature | ocean |
 | starfield | calm, dark, particle | mono |
 | strobe | geometric, linear, retro | mono |
 | tetris | game, retro | neon |

@@ -32,6 +32,7 @@ from .santa import santa
 from .scanlines import scanlines
 from .slosh import slosh
 from .snow import snow
+from .snowflakes import snowflakes
 from .solar import solar
 from .starfield import starfield
 from .strobe import strobe
@@ -74,6 +75,7 @@ EFFECTS = {
     solar.name: solar,
     strobe.name: strobe,
     santa.name: santa,
+    snowflakes.name: snowflakes,
 }
 
 
