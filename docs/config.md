@@ -119,7 +119,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
-| airwolf | energetic, nostalgic | mono |
+| airwolf | energetic, game, nostalgic | sunset |
 | asteroids | energetic, game, retro | mono |
 | aurora | abstract, calm, dark | ocean |
 | boids | calm, nature, particle | neon |

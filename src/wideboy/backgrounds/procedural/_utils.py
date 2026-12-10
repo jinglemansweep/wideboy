@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from ...render.palette import Palette
@@ -104,3 +106,52 @@ def draw_obj(frame: np.ndarray, obj: np.ndarray, x: int, y: int, colors: list, m
             px = x + ox
             if 0 <= py < max_y and 0 <= px < w:
                 frame[py, px] = colors[ci % len(colors)]
+
+
+def compile_sprite(art: list[str], colors: dict[str, tuple[int, int, int]], shear: float = 0.0):
+    """Return (ys, xs, rgb) arrays for a char-grid sprite, optionally sheared vertically."""
+    width = max(len(r) for r in art)
+    cx = width / 2.0
+    ys, xs, cs = [], [], []
+    for y, row in enumerate(art):
+        for x, ch in enumerate(row):
+            if ch in colors:
+                dy = int(round((x - cx) * shear))
+                ys.append(y + dy)
+                xs.append(x)
+                cs.append(colors[ch])
+    return (
+        np.array(ys, dtype=np.int32),
+        np.array(xs, dtype=np.int32),
+        np.array(cs, dtype=np.float32),
+    )
+
+
+def blit_sprite(frame: np.ndarray, spr, x: int, y: int, tint: np.ndarray | None = None) -> None:
+    ys, xs, cs = spr
+    h, w = frame.shape[:2]
+    py = ys + y
+    px = xs + x
+    m = (py >= 0) & (py < h) & (px >= 0) & (px < w)
+    if not m.any():
+        return
+    c = cs[m]
+    if tint is not None:
+        c = c * tint
+    frame[py[m], px[m]] = c
+
+
+def ramp_lut(lut: np.ndarray, a: np.ndarray) -> np.ndarray:
+    idx = np.clip(a, 0.0, 1.0) * (len(lut) - 1)
+    lo = np.floor(idx).astype(np.int32)
+    hi = np.minimum(lo + 1, len(lut) - 1)
+    f = (idx - lo)[:, None]
+    return lut[lo] * (1 - f) + lut[hi] * f
+
+
+def periodic_noise(rng: np.random.RandomState, n: int, terms: list[tuple[int, float]]):
+    x = np.arange(n, dtype=np.float32)
+    out = np.zeros(n, dtype=np.float32)
+    for cycles, amp in terms:
+        out += amp * np.sin(2 * math.pi * cycles * x / n + rng.uniform(0, math.tau))
+    return out

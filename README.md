@@ -20,7 +20,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ![airwolf](docs/screenshots/airwolf.png)
 
-Airwolf helicopter fly-by. Tags: `nostalgic`, `energetic`. Palette: `mono`.
+Attack helicopter strike run through a sunset desert canyon: parallax mesas, chain-gun tracers, homing missiles, tanks, AA flak, enemy jets and helicopters, fireballs and burning wrecks. Tags: `nostalgic`, `energetic`, `game`. Palette: `sunset`.
 
 ### Asteroids
 
