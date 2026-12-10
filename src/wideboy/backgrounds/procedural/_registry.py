@@ -35,8 +35,8 @@ from .solar import solar
 from .starfield import starfield
 from .strobe import strobe
 from .tetris import tetris
-from .trench import trench
 from .traffic import traffic
+from .trench import trench
 from .waves import waves
 
 logger = logging.getLogger(__name__)

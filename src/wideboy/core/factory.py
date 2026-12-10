@@ -129,11 +129,37 @@ def _resolve_position(
     return (x, y)
 
 
+def _mirror_anchor(anchor: str) -> str:
+    """Swap the horizontal side of an anchor (top-left <-> top-right, etc.)."""
+    if "left" in anchor:
+        return anchor.replace("left", "right")
+    if "right" in anchor:
+        return anchor.replace("right", "left")
+    return anchor
+
+
+def _needs_mirror(scene: SceneDef, clock_side: str | None) -> bool:
+    if clock_side is None:
+        return False
+    clock = next((w for w in scene.widgets if w.type == "clock"), None)
+    if clock is None:
+        return False
+    scene_side = "right" if "right" in clock.anchor else "left"
+    return scene_side != clock_side
+
+
 def build_widgets(
     scene: SceneDef,
     canvas_width: int = 768,
     canvas_height: int = 64,
+    clock_side: str | None = None,
 ) -> list:
+    """Build widgets from the scene.
+
+    If ``clock_side`` differs from the side the scene anchors the clock to,
+    the horizontal anchors of all widgets are mirrored.
+    """
+    mirror = _needs_mirror(scene, clock_side)
     widgets = []
     for wdef in scene.widgets:
         if wdef.type == "clock":
@@ -144,8 +170,9 @@ def build_widgets(
             logger.warning("Unknown widget type: %s", wdef.type)
             continue
         cw, ch = getattr(widget, "content_size", (0, 0))
+        anchor = _mirror_anchor(wdef.anchor) if mirror else wdef.anchor
         widget.position = _resolve_position(
-            wdef.position, wdef.anchor, canvas_width, canvas_height, cw, ch
+            wdef.position, anchor, canvas_width, canvas_height, cw, ch
         )
         widgets.append(widget)
     return widgets

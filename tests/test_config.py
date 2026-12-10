@@ -32,3 +32,13 @@ def test_load_settings_deep_merge(tmp_path):
     )
     assert s.general.log_level == "info"
     assert s.general.fps == 25
+
+
+def test_layout_clock_side():
+    import pytest
+    from pydantic import ValidationError
+
+    assert Settings().layout.clock_side == "right"
+    assert Settings(layout={"clock_side": "left"}).layout.clock_side == "left"
+    with pytest.raises(ValidationError):
+        Settings(layout={"clock_side": "middle"})

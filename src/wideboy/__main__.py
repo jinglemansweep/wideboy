@@ -121,6 +121,7 @@ def _build_scene(settings: Settings):
         scene,
         canvas_width=settings.display.canvas.width,
         canvas_height=settings.display.canvas.height,
+        clock_side=settings.layout.clock_side,
     )
     brightness = BrightnessManager(
         background=BrightnessConfig(default=settings.brightness.background.default),

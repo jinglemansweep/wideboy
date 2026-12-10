@@ -48,5 +48,8 @@ brightness:
   foreground:
     default: 0.8
 
+layout:
+  clock_side: right  # right or left (left mirrors all widget anchors)
+
 effect_tags: {}
 

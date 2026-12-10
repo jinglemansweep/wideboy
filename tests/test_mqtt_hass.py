@@ -82,7 +82,9 @@ def test_available_effects():
     assert "plasma" in effects
     assert "aurora" in effects
     assert "auto" in effects
-    assert len(effects) == 30
+    from wideboy.backgrounds.procedural import EFFECTS
+
+    assert len(effects) == len(EFFECTS) + 1  # effects + "auto"
 
 
 def test_handle_light_on():

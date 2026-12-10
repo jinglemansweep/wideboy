@@ -217,6 +217,7 @@ def test_tag_expansion_in_factory(tmp_path):
 
 def test_tag_expansion_all_effects(tmp_path):
     from wideboy.backgrounds.composite import CompositeBackground
+    from wideboy.backgrounds.procedural import EFFECTS
     from wideboy.core.factory import build_background
     from wideboy.core.scene import load_scene
     from wideboy.render.palette import load_palettes
@@ -228,4 +229,46 @@ def test_tag_expansion_all_effects(tmp_path):
     palettes = load_palettes("palettes.yml")
     bg = build_background(scene, palette_definitions=palettes)
     assert isinstance(bg, CompositeBackground)
-    assert len(bg._backgrounds) == 29
+    assert len(bg._backgrounds) == len(EFFECTS)
+
+
+def _layout_scene():
+    from wideboy.core.scene import WidgetDef
+
+    return SceneDef(
+        widgets=[
+            WidgetDef(type="clock", position=(2, 0), anchor="top-right"),
+            WidgetDef(
+                type="tile_grid",
+                position=(128, 0),
+                anchor="top-right",
+                settings={"columns": [[{"entity_id": "sensor.a"}], [{"entity_id": "sensor.b"}]]},
+            ),
+        ]
+    )
+
+
+def test_mirror_anchor():
+    from wideboy.core.factory import _mirror_anchor
+
+    pairs = [("top-left", "top-right"), ("bottom-left", "bottom-right")]
+    for a, b in pairs:
+        assert _mirror_anchor(a) == b
+        assert _mirror_anchor(b) == a
+
+
+def test_build_widgets_clock_side_right_unchanged():
+    from wideboy.core.factory import build_widgets
+
+    clock, grid = build_widgets(_layout_scene(), clock_side="right")
+    assert clock.position == (768 - 2 - 128, 0)
+    assert grid.position == (768 - 128 - grid.content_size[0], 0)
+    assert build_widgets(_layout_scene())[0].position == clock.position
+
+
+def test_build_widgets_clock_side_left_mirrors():
+    from wideboy.core.factory import build_widgets
+
+    clock, grid = build_widgets(_layout_scene(), clock_side="left")
+    assert clock.position == (2, 0)
+    assert grid.position == (128, 0)

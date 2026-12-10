@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -94,6 +94,10 @@ class MqttConfig(BaseModel):
     device_name: str = "Wideboy LED Display"
 
 
+class LayoutConfig(BaseModel):
+    clock_side: Literal["left", "right"] = "right"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="WIDEBOY_",
@@ -107,6 +111,7 @@ class Settings(BaseSettings):
     scenes: ScenesConfig = Field(default_factory=ScenesConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     brightness: BrightnessConfig = Field(default_factory=BrightnessConfig)
+    layout: LayoutConfig = Field(default_factory=LayoutConfig)
     effect_tags: dict[str, list[str]] = Field(default_factory=dict)
 
 

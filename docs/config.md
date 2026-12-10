@@ -38,6 +38,7 @@ Settings are loaded in precedence order, with later files overriding earlier one
 | `paths.fonts` | `fonts` | Font directory |
 | `brightness.background.default` | `1.0` | Background brightness multiplier |
 | `brightness.foreground.default` | `1.0` | Foreground brightness multiplier |
+| `layout.clock_side` | `right` | `right` or `left`; `left` mirrors the widget layout (see [Clock](#clock)) |
 | `effect_tags` | `{}` | Extra tags per effect (see [Custom effect tags](#custom-effect-tags)) |
 
 ## Scene format
@@ -220,6 +221,14 @@ widgets:
       size_date: 10
       font_time: fonts/white-rabbit.ttf
       font_date: fonts/white-rabbit.ttf
+```
+
+The clock's side of the display is set by `layout.clock_side` in settings (`right` by default). When it differs from the side the scene anchors the clock to, every widget's horizontal anchor is mirrored (`top-right` <-> `top-left`, keeping offsets), so the tile grid stays beside the clock:
+
+```yaml
+# settings.local.yml
+layout:
+  clock_side: left
 ```
 
 #### Tile grid
