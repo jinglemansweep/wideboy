@@ -286,7 +286,7 @@ widgets:
       show_date: true
       font_time: fonts/bebas-neue.ttf
       font_date: fonts/montserrat-extrabold.ttf
-      size_time: 52
+      size_time: 58
       size_date: 15
       color_time: [240, 240, 240, 255]
       color_card: [0, 0, 0, 255]
