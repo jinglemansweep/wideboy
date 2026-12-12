@@ -19,6 +19,7 @@ widgets:
     position: [0, 0]
     anchor: top-center
     settings:
+      max_rows: 3
       columns:
         # Column 1: Bin collections (collapse when not due)
         - - entity_id: binary_sensor.bin_black
@@ -51,22 +52,25 @@ widgets:
             visible_when: "on"
             color_icon_bg: [100, 100, 100, 255]
 
-        # Column 2: Dates & door sensors
+        # Column 2: Dog treatment reminders
         - - entity_id: input_datetime.dogs_flea_treatment
             icon: 0xF188
             visible_when: days_until
             visible_attribute: timestamp
             threshold: 7
-            label_template: "{value}"
+            color_bg_alert: [64, 0, 0, 255]
+            color_icon_bg_alert: [255, 0, 0, 255]
 
           - entity_id: input_datetime.dogs_worm_treatment
             icon: 0xE599
             visible_when: days_until
             visible_attribute: timestamp
             threshold: 14
-            label_template: "{value}"
+            color_bg_alert: [64, 0, 0, 255]
+            color_icon_bg_alert: [255, 0, 0, 255]
 
-          - entity_id: binary_sensor.front_door_contact_sensor_contact
+        # Column 3: Doors (shown while open)
+        - - entity_id: binary_sensor.front_door_contact_sensor_contact
             icon: 0xF52A
             label: "Front"
             visible_when: "on"
@@ -80,7 +84,8 @@ widgets:
             color_bg: [64, 0, 0, 255]
             color_icon_bg: [255, 0, 0, 255]
 
-        # Column 3: Network & NAS (show only when degraded)
+        # Column 4: Network & NAS (show only when degraded;
+        # speedtest is amber below 200Mb, pulsing red below 100Mb)
         - - entity_id: sensor.ds920plus_volume_used
             icon: 0xF0A0
             visible_when: above
@@ -92,31 +97,36 @@ widgets:
           - entity_id: sensor.speedtest_download_average
             icon: 0xF0AB
             visible_when: below
-            threshold: 500
+            threshold: 200
+            alert_below: 100
             label_template: "{value:.0f}Mb"
-            color_bg: [64, 0, 0, 255]
-            color_icon_bg: [255, 0, 0, 255]
+            color_icon_bg: [200, 110, 0, 255]
+            color_bg_alert: [64, 0, 0, 255]
+            color_icon_bg_alert: [255, 0, 0, 255]
 
           - entity_id: sensor.speedtest_upload_average
             icon: 0xF0AA
             visible_when: below
-            threshold: 500
+            threshold: 200
+            alert_below: 100
             label_template: "{value:.0f}Mb"
-            color_bg: [64, 0, 0, 255]
-            color_icon_bg: [255, 0, 0, 255]
+            color_icon_bg: [200, 110, 0, 255]
+            color_bg_alert: [64, 0, 0, 255]
+            color_icon_bg_alert: [255, 0, 0, 255]
 
-        # Column 4: Energy (always visible when defined, red above 1kW)
+        # Column 5: Energy (shown above 1kW, pulsing red above 2kW)
         - - entity_id: sensor.octopus_energy_electricity_current_demand
             icon: 0xF0E7
-            visible_when: defined
+            visible_when: above
             threshold: 1000
+            alert_above: 2000
             label_template: "{value:.0f}W"
             color_bg_alert: [64, 0, 0, 255]
             color_icon_bg_alert: [255, 0, 0, 255]
 
-        # Column 5: Weather (visible when data available)
+        # Column 6: Weather (visible when data available)
         - - entity_id: sensor.openweathermap_temperature
-            icon: 0xF015
+            icon: 0xF2C9  # temperature-half (thermometer)
             visible_when: defined
             label_template: "{value:.0f}°"
 

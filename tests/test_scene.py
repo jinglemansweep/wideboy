@@ -275,7 +275,7 @@ def test_build_widgets_clock_side_left_mirrors():
 
 
 def test_resolve_position_center():
-    from wideboy.core.factory import _resolve_position
+    from wideboy.core.anchor import resolve_position as _resolve_position
 
     assert _resolve_position((0, 0), "top-center", 768, 64, 128, 64) == (320, 0)
     assert _resolve_position((10, 0), "top-center", 768, 64, 128, 64) == (330, 0)

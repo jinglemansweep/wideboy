@@ -21,6 +21,7 @@ src/wideboy/
     scene.py               # Scene YAML parsing
     factory.py             # Wires backgrounds + widgets from scene config
     layer.py               # Base Layer (cached surface, z-order, visibility)
+    anchor.py              # Anchor-relative positioning (resolve_position)
   backgrounds/
     base.py                # Background ABC (update + render)
     composite.py           # CompositeBackground for multi-background scenes
@@ -35,7 +36,7 @@ src/wideboy/
   widgets/
     base.py                # Widget ABC (extends Layer)
     clock.py               # Digital clock widget
-    tile_grid.py           # Home Assistant entity tile grid
+    tile_grid.py           # Home Assistant entity tile grid (compact, animated groups)
     notification.py        # Scrolling notification overlay (MQTT notify)
   render/
     palette.py             # Palette model + PaletteClock for palette cycling

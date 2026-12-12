@@ -275,6 +275,18 @@ widgets:
             color_icon_bg: [255, 0, 0, 255]
 ```
 
+Groups (the inner lists under `columns`) are laid out left to right. A group with no visible tiles collapses to zero width, and the remaining groups close up and stay on the widget's anchor (re-centred for `-center` anchors). Each group is as wide as its widest visible tile. Tiles fade and slide in and out, the other tiles glide into place, a tile flashes briefly when its displayed value changes, and a tile in its alert state pulses.
+
+Grid settings (alongside `columns`):
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `max_rows` | `3` | Most tiles shown per group at once. Extra tiles page through on a vertical carousel |
+| `page_seconds` | `6.0` | Seconds between carousel pages |
+| `gap` | `1` | Pixels between tiles and between groups |
+| `radius` | `3` | Corner radius of each tile |
+| `animation_seconds` | `0.4` | Duration of the enter/exit and reflow animations |
+
 Tile fields:
 
 | Field | Description |
@@ -282,14 +294,16 @@ Tile fields:
 | `entity_id` | Home Assistant entity (required) |
 | `icon` | FontAwesome codepoint (hex) |
 | `label` | Static label text |
-| `label_template` | Format string: `{value}`, `{value:.1f}`, etc. |
+| `label_template` | Format string: `{value}`, `{value:.1f}`, etc. Numeric labels draw their unit suffix in a smaller font on the same baseline. `days_until` tiles default to `3d` / `Today` / `2d ago`; a custom template gets `{value}` (signed days, negative when overdue) and `{days}` (absolute) |
 | `visible_when` | Condition for showing the tile (see below) |
-| `visible_attribute` | Attribute to check (for `days_until`) |
-| `threshold` | Numeric threshold for `below`/`above`/`days_until` |
-| `color_bg` | Background colour when condition is met |
+| `visible_attribute` | State key or entity attribute to check, e.g. `timestamp` for `days_until` (default `state`). Epoch numbers and ISO dates both work |
+| `threshold` | Numeric threshold for `below`/`above`, or days of warning for `days_until` |
+| `alert_below` | Alert (alert colours + pulse) when the numeric value is below this |
+| `alert_above` | Alert (alert colours + pulse) when the numeric value is above this |
+| `color_bg` | Background colour (default `[0, 0, 0, 150]`, translucent) |
 | `color_icon_bg` | Icon background colour when condition is met |
-| `color_bg_alert` | Background colour when threshold is crossed |
-| `color_icon_bg_alert` | Icon background colour when threshold is crossed |
+| `color_bg_alert` | Background colour while in alert (`alert_below`/`alert_above` crossed, or an overdue `days_until` tile when alert colours are set). Alert tiles pulse |
+| `color_icon_bg_alert` | Icon background colour while in alert |
 
 Visibility conditions:
 
@@ -301,7 +315,7 @@ Visibility conditions:
 | `off` | State is `off`/`false`/`closed` |
 | `below` | Numeric value < `threshold` |
 | `above` | Numeric value > `threshold` |
-| `days_until` | Days until `timestamp` attribute < `threshold` |
+| `days_until` | Date is within `threshold` days, or has passed. An overdue tile stays visible until the entity's date changes in HA |
 
 ### Home Assistant entities
 

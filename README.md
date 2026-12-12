@@ -250,7 +250,7 @@ wideboy/
     ├── __main__.py           # entrypoint + main loop
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
-    ├── core/                 # scene loader, factory, layer base
+    ├── core/                 # scene loader, factory, layer base, anchoring
     ├── backgrounds/          # image, slideshow, gif, procedural (33 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS

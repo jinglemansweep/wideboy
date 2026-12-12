@@ -8,10 +8,11 @@ from ..backgrounds.composite import CompositeBackground
 from ..backgrounds.gif import GifBackground
 from ..backgrounds.image import ImageBackground
 from ..backgrounds.slideshow import SlideshowBackground
+from ..core.anchor import resolve_position
 from ..core.scene import SceneDef
 from ..render.palette import Palette, PaletteClock
 from ..widgets.clock import ClockWidget
-from ..widgets.tile_grid import Tile, TileGridWidget
+from ..widgets.tile_grid import TILE_GRID_DEFAULTS, Tile, TileGridWidget
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,8 @@ def _build_tile_grid(position, settings: dict) -> TileGridWidget:
     columns = []
     for col_tiles in raw_columns:
         columns.append([Tile.from_dict(t) for t in col_tiles])
-    return TileGridWidget(columns=columns, position=position)
+    options = {k: settings[k] for k in TILE_GRID_DEFAULTS if k in settings}
+    return TileGridWidget(columns=columns, position=position, **options)
 
 
 def apply_default_tag(background: Background, tag: str) -> None:
@@ -124,26 +126,6 @@ class _SharedClockResolver:
         return self._clock.resolve(self._base_name)
 
 
-def _resolve_position(
-    position: tuple[int, int],
-    anchor: str,
-    canvas_width: int,
-    canvas_height: int,
-    content_width: int = 0,
-    content_height: int = 0,
-) -> tuple[int, int]:
-    x, y = position
-    vertical, _, horizontal = anchor.partition("-")
-    match horizontal:
-        case "right":
-            x = canvas_width - x - content_width
-        case "center":
-            x = (canvas_width - content_width) // 2 + x
-    if vertical == "bottom":
-        y = canvas_height - y - content_height
-    return (x, y)
-
-
 def _mirror_anchor(anchor: str) -> str:
     """Swap the horizontal side of an anchor (top-left <-> top-right, etc.).
 
@@ -194,7 +176,13 @@ def build_widgets(
             anchor = _mirror_anchor(anchor)
             if anchor.endswith("-center"):
                 position = (-position[0], position[1])
-        widget.position = _resolve_position(position, anchor, canvas_width, canvas_height, cw, ch)
+        if isinstance(widget, TileGridWidget):
+            # Grid size changes as tiles come and go; it re-anchors itself.
+            widget.set_anchor(anchor, position, canvas_width, canvas_height)
+        else:
+            widget.position = resolve_position(
+                position, anchor, canvas_width, canvas_height, cw, ch
+            )
         widgets.append(widget)
     return widgets
 
