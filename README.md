@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-36 procedural background effects with tag-based selection and auto-rotation.
+37 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -184,6 +184,12 @@ Fluid sloshing liquid simulation. Tags: `liquid`, `calm`. Palette: `ocean`.
 
 Falling snowflake particles. Tags: `particle`, `calm`. Palette: `mono`.
 
+### Snowball Fight
+
+![snowballs](docs/screenshots/snowballs.png)
+
+Two teams of kids battle across a snowy park at night, lobbing snowballs on high arcs between crenellated snow forts. Hits chip the walls (which the kids patch up), knock kids flat in a puff of snow, or send the snowman's hat flying; every so often a whole team pops up for a volley. Tags: `festive`, `energetic`. Palette: `ocean`.
+
 ### Snowflakes
 
 ![snowflakes](docs/screenshots/snowflakes.png)
@@ -234,7 +240,7 @@ Sine-wave interference patterns. Tags: `abstract`, `calm`. Palette: `forest`.
 
 ## Features
 
-- **36 procedural effects** with tag-based selection and auto-rotation
+- **37 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
 - **Live control** from HA: on/off, brightness, effect, palette, tag filter, speed, scene
@@ -271,7 +277,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (36 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (37 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim

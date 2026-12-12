@@ -173,7 +173,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (36)
+#### Available effects (37)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -205,6 +205,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | scanlines | dark, retro | neon |
 | slosh | calm, liquid | ocean |
 | snow | calm, particle | mono |
+| snowballs | energetic, festive | ocean |
 | snowflakes | calm, festive, nature | ocean |
 | solar | calm, dark, nature | mono |
 | starfield | calm, dark, particle | mono |
