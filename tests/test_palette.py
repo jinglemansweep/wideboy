@@ -78,7 +78,7 @@ def test_rule_matches_daytime_range():
 def test_resolver_default():
     defs = {"neon": Palette(primary=(1, 2, 3))}
     config = PaletteConfig(default="neon", fade_seconds=1.0)
-    resolver = PaletteResolver(definitions=defs, config=config)
+    resolver = PaletteResolver(PaletteClock(definitions=defs, config=config), config.default)
     resolver.update(0.1, datetime(2026, 1, 1, 12, 0))
     assert resolver.palette.primary == (1.0, 2.0, 3.0)
 
@@ -92,7 +92,7 @@ def test_resolver_switches_on_rule():
         rules=[PaletteRule(after=time(21, 0), palette="muted")],
         fade_seconds=2.0,
     )
-    resolver = PaletteResolver(definitions=defs, config=config)
+    resolver = PaletteResolver(PaletteClock(definitions=defs, config=config), config.default)
 
     resolver.update(0.0, datetime(2026, 1, 1, 12, 0))
     assert resolver.palette.primary == (0.0, 0.0, 255.0)
@@ -114,7 +114,7 @@ def test_resolver_crossfade():
         rules=[PaletteRule(after=time(21, 0), palette="b")],
         fade_seconds=2.0,
     )
-    resolver = PaletteResolver(definitions=defs, config=config)
+    resolver = PaletteResolver(PaletteClock(definitions=defs, config=config), config.default)
 
     resolver.update(0.0, datetime(2026, 1, 1, 12, 0))
     assert resolver.palette.primary == (0.0, 0.0, 0.0)
@@ -149,8 +149,6 @@ def test_load_palettes_from_file(tmp_path):
 
 
 def test_shared_clock_no_flash_on_effect_change():
-    from wideboy.core.factory import _SharedClockResolver
-
     neon = Palette(primary=(0, 220, 255))
     muted = Palette(primary=(30, 30, 30))
     defs = {"neon": neon, "ocean": Palette(primary=(0, 120, 200)), "muted": muted}
@@ -161,10 +159,20 @@ def test_shared_clock_no_flash_on_effect_change():
     )
     clock = PaletteClock(definitions=defs, config=config)
 
-    resolver_neon = _SharedClockResolver(clock, "neon")
-    resolver_ocean = _SharedClockResolver(clock, "ocean")
+    resolver_neon = PaletteResolver(clock, "neon")
+    resolver_ocean = PaletteResolver(clock, "ocean")
 
     resolver_neon.update(0.0, datetime(2026, 1, 1, 22, 0))
 
     assert resolver_neon.palette.primary == (30.0, 30.0, 30.0)
     assert resolver_ocean.palette.primary == (30.0, 30.0, 30.0)
+
+
+def test_resolver_override_and_reset():
+    defs = {"neon": Palette(primary=(1, 1, 1)), "ocean": Palette(primary=(2, 2, 2))}
+    clock = PaletteClock(definitions=defs, config=PaletteConfig(default="neon"))
+    resolver = PaletteResolver(clock, "neon")
+    resolver.set_base_name("ocean")
+    assert resolver.palette.primary == (2.0, 2.0, 2.0)
+    resolver.reset()
+    assert resolver.base_name == "neon"

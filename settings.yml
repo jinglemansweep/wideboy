@@ -1,13 +1,29 @@
+# Committed defaults. Override in settings.local.yml (gitignored), put
+# credentials in secrets.yml (gitignored), or use WIDEBOY_<SECTION>__<KEY>
+# env vars, which take precedence over all files. Unknown keys are an error.
+
 general:
   log_level: info
-  default_tag: ""  # effect tag to filter rotation by on startup ("" = all)
+  fps: 30
+
+# Startup values for everything Home Assistant controls over MQTT. When MQTT
+# is enabled, retained state on the broker overrides these on startup.
+defaults:
+  power: true
+  brightness: 80       # background brightness, %
+  fg_brightness: 80    # widget brightness, %
+  scene: default       # file name under paths.scenes, without .yml
+  effect: auto         # auto = rotate; or an effect name to pin
+  tag: all             # all, or an effect tag to rotate within
+  palette: auto        # auto = each effect's default palette
+  speed: 1.0           # animation speed multiplier, 0.1-5.0
 
 display:
+  backend: emulator    # emulator | hardware (--backend overrides)
   canvas:
     width: 768
     height: 64
   matrix:
-    enabled: false
     driver:
       gpio_mapping: regular
       rows: 64
@@ -31,26 +47,30 @@ display:
     remap:
       output_order: [0, 1, 2]
 
+layout:
+  clock_side: right    # right or left (left mirrors all widget anchors)
+
+paths:
+  scenes: scenes
+  palettes: palettes.yml
+
 homeassistant:
   host: ""
   port: 8123
-  token: ""
+  token: ""            # put in secrets.yml
+  ssl: false
 
-scenes:
-  file: scenes/default.yml
+mqtt:
+  enabled: false
+  host: ""
+  port: 1883
+  username: ""
+  password: ""         # put in secrets.yml
+  discovery_prefix: homeassistant
+  device_id: wideboy
+  device_name: Wideboy LED Display
 
-paths:
-  backgrounds: assets/backgrounds
-  fonts: fonts
-
-brightness:
-  background:
-    default: 0.8
-  foreground:
-    default: 0.8
-
-layout:
-  clock_side: right  # right or left (left mirrors all widget anchors)
+notification:
+  duration: 30         # seconds a notify message stays on screen
 
 effect_tags: {}
-

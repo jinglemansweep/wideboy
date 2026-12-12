@@ -1,4 +1,35 @@
-from wideboy.core.scene import SceneDef, load_scene
+import pytest
+
+from wideboy.backgrounds.base import Background
+from wideboy.core.scene import SceneDef, list_scenes, load_scene
+
+
+class DummyBg(Background):
+    def __init__(self, name):
+        super().__init__()
+        self.name = name
+        self.rendered = False
+        self.palette = None
+        self.speed = 1.0
+
+    @property
+    def current_effect(self):
+        return self.name
+
+    def effect_tags(self):
+        from wideboy.backgrounds.procedural import get_effect_tags
+
+        return get_effect_tags(self.name)
+
+    def set_palette(self, name):
+        self.palette = name
+        return True
+
+    def set_speed(self, speed):
+        self.speed = speed
+
+    def render(self, surface):
+        self.rendered = True
 
 
 def test_load_default_scene():
@@ -7,16 +38,45 @@ def test_load_default_scene():
     assert scene.metadata.get("name") == "default"
 
 
-def test_load_missing_scene():
-    scene = load_scene("/nonexistent/scene.yml")
-    assert isinstance(scene, SceneDef)
-    assert len(scene.backgrounds) == 0
+def test_load_missing_scene_raises():
+    with pytest.raises(FileNotFoundError):
+        load_scene("/nonexistent/scene.yml")
+
+
+def test_unknown_scene_keys_rejected(tmp_path):
+    from pydantic import ValidationError
+
+    (tmp_path / "bad.yml").write_text("widgets:\n  - type: clock\n    anchr: top-left\n")
+    with pytest.raises(ValidationError, match="anchr"):
+        load_scene(tmp_path / "bad.yml")
+    (tmp_path / "bad.yml").write_text("background:\n  type: image\n")
+    with pytest.raises(ValidationError, match="background"):
+        load_scene(tmp_path / "bad.yml")
+    (tmp_path / "bad.yml").write_text("widgets:\n  - type: clock\n    anchor: middle\n")
+    with pytest.raises(ValidationError):
+        load_scene(tmp_path / "bad.yml")
+
+
+def test_scene_without_backgrounds_rotates_all_effects(tmp_path):
+    (tmp_path / "s.yml").write_text("metadata:\n  name: s\n")
+    scene = load_scene(tmp_path / "s.yml")
+    assert len(scene.backgrounds) == 1
+    assert scene.backgrounds[0].type == "procedural"
+    assert scene.backgrounds[0].tags == []
+
+
+def test_list_scenes(tmp_path):
+    (tmp_path / "b.yml").write_text("")
+    (tmp_path / "a.yml").write_text("")
+    (tmp_path / "notes.txt").write_text("")
+    assert list_scenes(tmp_path) == ["a", "b"]
+    assert list_scenes(tmp_path / "missing") == []
 
 
 def test_load_scene_from_yaml(tmp_path):
     (tmp_path / "test.yml").write_text(
         "metadata:\n  name: test\n"
-        "background:\n  type: slideshow\n  settings:\n    interval: 30\n"
+        "backgrounds:\n  - type: slideshow\n    settings:\n      interval: 30\n"
         "widgets:\n  - type: clock\n    position: [0, 0]\n"
         "homeassistant:\n  entities:\n    - sensor.temp\n"
     )
@@ -88,18 +148,8 @@ def test_background_conditions(tmp_path):
 def test_composite_background_filters_by_condition():
     from datetime import datetime, time
 
-    from wideboy.backgrounds.base import Background
     from wideboy.backgrounds.composite import CompositeBackground
     from wideboy.render.palette import PaletteRule
-
-    class DummyBg(Background):
-        def __init__(self, name):
-            super().__init__()
-            self.name = name
-            self.rendered = False
-
-        def render(self, surface):
-            self.rendered = True
 
     day_rule = PaletteRule(after=time(7, 0), before=time(21, 0))
     bgs = [DummyBg("day_only"), DummyBg("always")]
@@ -138,16 +188,7 @@ def test_default_scene_uses_tags():
 
 
 def test_composite_lock_effect():
-    from wideboy.backgrounds.base import Background
     from wideboy.backgrounds.composite import CompositeBackground
-
-    class DummyBg(Background):
-        def __init__(self, name):
-            super().__init__()
-            self._effect_name = name
-
-        def render(self, surface):
-            pass
 
     bgs = [DummyBg("plasma"), DummyBg("aurora"), DummyBg("waves")]
     composite = CompositeBackground(backgrounds=bgs, conditions=[None, None, None])
@@ -159,16 +200,7 @@ def test_composite_lock_effect():
 
 
 def test_composite_unlock():
-    from wideboy.backgrounds.base import Background
     from wideboy.backgrounds.composite import CompositeBackground
-
-    class DummyBg(Background):
-        def __init__(self, name):
-            super().__init__()
-            self._effect_name = name
-
-        def render(self, surface):
-            pass
 
     bgs = [DummyBg("plasma"), DummyBg("aurora")]
     composite = CompositeBackground(backgrounds=bgs, conditions=[None, None])
@@ -179,16 +211,7 @@ def test_composite_unlock():
 
 
 def test_composite_set_tag():
-    from wideboy.backgrounds.base import Background
     from wideboy.backgrounds.composite import CompositeBackground
-
-    class DummyBg(Background):
-        def __init__(self, name):
-            super().__init__()
-            self._effect_name = name
-
-        def render(self, surface):
-            pass
 
     bgs = [DummyBg("plasma"), DummyBg("matrix"), DummyBg("tetris")]
     composite = CompositeBackground(backgrounds=bgs, conditions=[None, None, None])
@@ -211,8 +234,7 @@ def test_tag_expansion_in_factory(tmp_path):
     scene = load_scene(str(tmp_path / "test.yml"))
     palettes = load_palettes("palettes.yml")
     bg = build_background(scene, palette_definitions=palettes)
-    assert hasattr(bg, "_effect_name")
-    assert bg._effect_name == "slosh"
+    assert bg.current_effect == "slosh"
 
 
 def test_tag_expansion_all_effects(tmp_path):
@@ -318,27 +340,40 @@ def _composite(effects):
     return CompositeBackground(backgrounds=bgs, conditions=[None] * len(bgs))
 
 
-def test_apply_default_tag_sets_filter():
-    from wideboy.core.factory import apply_default_tag
+def _dummy_composite(names):
+    from wideboy.backgrounds.composite import CompositeBackground
 
-    bg = _composite(["plasma", "snowflakes"])
-    apply_default_tag(bg, "festive")
-    assert bg.tag_filter == "festive"
-    assert bg._backgrounds[bg._current_index]._effect_name == "snowflakes"
+    bgs = [DummyBg(n) for n in names]
+    return CompositeBackground(backgrounds=bgs, conditions=[None] * len(bgs)), bgs
 
 
-def test_apply_default_tag_empty_or_all_is_noop():
-    from wideboy.core.factory import apply_default_tag
+def test_composite_rejects_unknown_effect_and_tag():
+    comp, _ = _dummy_composite(["plasma", "tetris"])
+    assert comp.set_effect("no-such-effect") is False
+    assert comp.locked is False
+    assert comp.set_tag("no-such-tag") is False
+    assert comp.tag_filter == ""
+    assert comp.effect_names() == ["plasma", "tetris"]
 
-    bg = _composite(["plasma", "snowflakes"])
-    apply_default_tag(bg, "")
-    apply_default_tag(bg, "all")
-    assert bg.tag_filter == ""
+
+def test_composite_palette_and_speed_apply_to_every_child():
+    comp, bgs = _dummy_composite(["plasma", "tetris", "waves"])
+    comp.set_palette("ocean")
+    comp.set_speed(2.0)
+    assert all(b.palette == "ocean" for b in bgs)
+    assert all(b.speed == 2.0 for b in bgs)
+    comp.set_palette(None)
+    assert all(b.palette is None for b in bgs)
 
 
-def test_apply_default_tag_unknown_is_ignored():
-    from wideboy.core.factory import apply_default_tag
-
-    bg = _composite(["plasma", "snowflakes"])
-    apply_default_tag(bg, "no-such-tag")
-    assert bg.tag_filter == ""
+def test_composite_lock_survives_tag_filter_and_update():
+    comp, _ = _dummy_composite(["plasma", "tetris"])
+    comp.set_tag("retro")  # tetris only
+    assert comp.current_effect == "tetris"
+    assert comp.set_effect("plasma") is True
+    comp.update(0.1)
+    assert comp.current_effect == "plasma"
+    assert comp.locked_effect == "plasma"
+    comp.set_effect(None)
+    comp.update(0.1)
+    assert comp.current_effect == "tetris"

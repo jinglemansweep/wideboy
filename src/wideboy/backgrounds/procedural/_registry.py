@@ -5,6 +5,7 @@ from typing import Any
 
 import pygame
 
+from ...config import SPEED_MAX, SPEED_MIN
 from ...render.palette import Palette
 from ..base import Background
 from ._base import Effect
@@ -123,44 +124,83 @@ def get_all_tags() -> list[str]:
 
 
 class ProceduralBackground(Background):
+    """A single procedural effect.
+
+    ``settings.speed`` is the scene's base speed; ``set_speed`` applies a
+    runtime multiplier on top of it.
+    """
+
+    _SCALE_EFFECTS = {"aurora", "mandelbrot"}
+
     def __init__(self, settings: dict[str, Any] | None = None) -> None:
         super().__init__(settings)
         s = settings or {}
         self._effect_name = s.get("effect", "plasma")
-        logger.info("Procedural effect: %s", self._effect_name)
-        self._speed = float(s.get("speed", 1.0))
+        if self._effect_name not in EFFECTS:
+            logger.warning("Unknown effect %r, using plasma", self._effect_name)
+            self._effect_name = "plasma"
+        self._initial_effect = self._effect_name
+        self._locked: str | None = None
+        self._base_speed = float(s.get("speed", 1.0))
+        self._speed = 1.0
         self._time = 0.0
         self._resolver = s.get("_palette_resolver")
+        logger.debug("Procedural effect: %s", self._effect_name)
 
     def update(self, dt: float) -> None:
-        self._time += dt * self._speed
+        self._time += dt * self._base_speed * self._speed
         if self._resolver:
             self._resolver.update(dt)
 
-    def set_effect(self, name: str) -> None:
-        if name in EFFECTS:
-            self._effect_name = name
+    # -- runtime controls --------------------------------------------------
+
+    def effect_names(self) -> list[str]:
+        return sorted(EFFECTS)
+
+    def effect_tags(self) -> set[str]:
+        return get_effect_tags(self._effect_name)
+
+    @property
+    def current_effect(self) -> str:
+        return self._effect_name
+
+    @property
+    def locked_effect(self) -> str | None:
+        return self._locked
+
+    def set_effect(self, name: str | None) -> bool:
+        if name is not None and name not in EFFECTS:
+            return False
+        self._locked = name
+        target = name or self._initial_effect
+        if target != self._effect_name:
+            self._effect_name = target
             self._time = 0.0
-            logger.info("Effect changed: %s", name)
+            logger.info("Effect changed: %s", target)
+        return True
+
+    def set_tag(self, tag: str | None) -> bool:
+        # A single effect can't be filtered; accept only tags it already has.
+        return tag is None or tag in self.effect_tags()
 
     def set_speed(self, speed: float) -> None:
-        self._speed = max(0.1, min(10.0, speed))
+        self._speed = max(SPEED_MIN, min(SPEED_MAX, float(speed)))
 
-    def set_palette(self, name: str) -> None:
-        if self._resolver:
+    def set_palette(self, name: str | None) -> bool:
+        if not self._resolver:
+            return name is None
+        if name is None:
+            self._resolver.reset()
+        else:
             self._resolver.set_base_name(name)
-            logger.info("Palette changed: %s", name)
+        return True
 
     def get_palette(self) -> str:
-        if self._resolver:
-            return self._resolver.base_name
-        return ""
-
-    _SCALE_EFFECTS = {"aurora", "mandelbrot"}
+        return self._resolver.base_name if self._resolver else ""
 
     def render(self, surface: pygame.Surface) -> None:
         w, h = surface.get_size()
-        fn = EFFECTS.get(self._effect_name, plasma)
+        fn = EFFECTS[self._effect_name]
         palette = self._resolver.palette if self._resolver else Palette()
         if self._effect_name in self._SCALE_EFFECTS:
             rw, rh = max(1, w // 2), max(1, h // 2)

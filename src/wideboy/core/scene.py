@@ -1,95 +1,98 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..render.palette import PaletteConfig, PaletteRule
 
 logger = logging.getLogger(__name__)
 
+Anchor = Literal[
+    "top-left",
+    "top-center",
+    "top-right",
+    "bottom-left",
+    "bottom-center",
+    "bottom-right",
+]
 
-@dataclass
-class BackgroundDef:
-    type: str = "image"
-    settings: dict[str, Any] = field(default_factory=dict)
-    condition: PaletteRule | None = None
+
+class _SceneModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+class BackgroundDef(_SceneModel):
+    type: Literal["procedural", "image", "slideshow", "gif"] = "procedural"
+    settings: dict[str, Any] = Field(default_factory=dict)
+    # Procedural only: expand to one background per effect matching any tag
+    # ([] = every effect). Omit to use ``settings.effect``.
     tags: list[str] | None = None
+    # Only show this background between these times ("HH:MM").
+    after: str | None = None
+    before: str | None = None
+
+    @property
+    def condition(self) -> PaletteRule | None:
+        if self.after is None and self.before is None:
+            return None
+        data = {k: v for k, v in (("after", self.after), ("before", self.before)) if v}
+        return PaletteRule.from_dict(data)
 
 
-@dataclass
-class WidgetDef:
-    type: str = ""
+class WidgetDef(_SceneModel):
+    type: Literal["clock", "tile_grid"]
     position: tuple[int, int] = (0, 0)
-    anchor: str = "top-left"
-    settings: dict[str, Any] = field(default_factory=dict)
+    anchor: Anchor = "top-left"
+    settings: dict[str, Any] = Field(default_factory=dict)
 
 
-@dataclass
-class SceneDef:
-    metadata: dict[str, str] = field(default_factory=dict)
-    backgrounds: list[BackgroundDef] = field(default_factory=list)
-    widgets: list[WidgetDef] = field(default_factory=list)
-    homeassistant_entities: list[str] = field(default_factory=list)
-    palette_config: PaletteConfig = field(default_factory=PaletteConfig)
+class SceneHomeAssistant(_SceneModel):
+    entities: list[str] = Field(default_factory=list)
 
 
-def _parse_background(bg_raw: dict[str, Any]) -> BackgroundDef:
-    condition = None
-    if "after" in bg_raw or "before" in bg_raw:
-        condition = PaletteRule.from_dict(bg_raw)
-    tags = bg_raw.get("tags")
-    if tags is not None and not isinstance(tags, list):
-        tags = list(tags)
-    return BackgroundDef(
-        type=bg_raw.get("type", "image"),
-        settings=bg_raw.get("settings", {}),
-        condition=condition,
-        tags=tags,
+class SceneDef(_SceneModel):
+    metadata: dict[str, str] = Field(default_factory=dict)
+    palette_config: PaletteConfig = Field(default_factory=PaletteConfig, alias="palette")
+    backgrounds: list[BackgroundDef] = Field(
+        default_factory=lambda: [BackgroundDef(type="procedural", tags=[])],
+        min_length=1,
     )
+    widgets: list[WidgetDef] = Field(default_factory=list)
+    homeassistant: SceneHomeAssistant = Field(default_factory=SceneHomeAssistant)
+
+    @field_validator("palette_config", mode="before")
+    @classmethod
+    def _parse_palette(cls, value: Any) -> Any:
+        if value is None or isinstance(value, dict):
+            return PaletteConfig.from_dict(value)
+        return value
+
+    @property
+    def homeassistant_entities(self) -> list[str]:
+        return self.homeassistant.entities
 
 
-def load_scene(path: str) -> SceneDef:
-    from pathlib import Path
+def scene_path(scenes_dir: str | Path, name: str) -> Path:
+    return Path(scenes_dir) / f"{name}.yml"
 
+
+def list_scenes(scenes_dir: str | Path) -> list[str]:
+    d = Path(scenes_dir)
+    if not d.is_dir():
+        return []
+    return sorted(p.stem for p in d.glob("*.yml"))
+
+
+def load_scene(path: str | Path) -> SceneDef:
+    """Parse and validate a scene file. Raises on a missing or invalid file."""
     import yaml
 
     filepath = Path(path)
-    if not filepath.exists():
-        logger.warning("Scene file not found: %s, using defaults", path)
-        return SceneDef()
-
     with open(filepath) as f:
         raw = yaml.safe_load(f) or {}
-
-    if "backgrounds" in raw:
-        backgrounds = [_parse_background(b) for b in raw["backgrounds"]]
-    elif "background" in raw:
-        backgrounds = [_parse_background(raw["background"])]
-    else:
-        backgrounds = [_parse_background({})]
-
-    widgets = []
-    for w in raw.get("widgets", []):
-        pos = w.get("position", [0, 0])
-        widgets.append(
-            WidgetDef(
-                type=w.get("type", ""),
-                position=(pos[0], pos[1]),
-                anchor=w.get("anchor", "top-left"),
-                settings=w.get("settings", {}),
-            )
-        )
-
-    ha = raw.get("homeassistant", {})
-    entities = ha.get("entities", [])
-
-    palette_config = PaletteConfig.from_dict(raw.get("palette"))
-
-    return SceneDef(
-        metadata=raw.get("metadata", {}),
-        backgrounds=backgrounds,
-        widgets=widgets,
-        homeassistant_entities=entities,
-        palette_config=palette_config,
-    )
+    if not isinstance(raw, dict):
+        raise ValueError(f"Scene file {filepath} must contain a mapping")
+    return SceneDef.model_validate(raw)

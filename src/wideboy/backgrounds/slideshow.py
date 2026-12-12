@@ -20,8 +20,6 @@ class Transition(Enum):
     NONE = "none"
     FADE = "fade"
     WIPE = "wipe"
-    FOLD = "fold"
-    BLEED = "bleed"
 
 
 class SlideshowBackground(Background):
@@ -31,15 +29,16 @@ class SlideshowBackground(Background):
         self.path = s.get("path", "assets/backgrounds")
         self.interval = float(s.get("interval", 60))
         self.transition = Transition(s.get("transition", "fade"))
-        self.transition_speed = int(s.get("transition_speed", 8))
+        self.transition_seconds = max(0.0, float(s.get("transition_seconds", 1.5)))
 
         self._images: list[pygame.Surface] = []
-        self._current: pygame.Surface | None = None
-        self._next: pygame.Surface | None = None
+        # Images scaled to the target size, built lazily and kept for reuse.
+        self._scaled: dict[int, pygame.Surface] = {}
+        self._scaled_size: tuple[int, int] | None = None
+        self._current: int | None = None
+        self._next: int | None = None
         self._elapsed = 0.0
-        self._transitioning = False
-        self._transition_progress = 0
-        self._transition_state: dict[str, Any] = {}
+        self._progress = 0.0  # 0..1 through the current transition
         self._load_images()
 
     def _load_images(self) -> None:
@@ -50,48 +49,57 @@ class SlideshowBackground(Background):
         for f in sorted(p.iterdir()):
             if f.suffix.lower() in IMAGE_EXTENSIONS:
                 try:
-                    img = load_image(str(f))
-                    self._images.append(img)
+                    self._images.append(load_image(str(f)))
                 except Exception:
                     logger.warning("Failed to load %s", f)
         if self._images:
-            self._current = self._images[0]
+            self._current = 0
         logger.info("Loaded %d background images from %s", len(self._images), self.path)
+
+    def _get_scaled(self, index: int, size: tuple[int, int]) -> pygame.Surface:
+        if size != self._scaled_size:
+            self._scaled.clear()
+            self._scaled_size = size
+        surf = self._scaled.get(index)
+        if surf is None:
+            surf = pygame.transform.smoothscale(self._images[index], size)
+            self._scaled[index] = surf
+        return surf
 
     def update(self, dt: float) -> None:
         if not self._images:
             return
-        if self._transitioning:
-            self._transition_progress += 1
-            if self._transition_progress > 50:
+        if self._next is not None:
+            duration = self.transition_seconds
+            self._progress = 1.0 if duration <= 0 else self._progress + dt / duration
+            if self._progress >= 1.0:
                 self._current = self._next
                 self._next = None
-                self._transitioning = False
-                self._transition_progress = 0
-                self._transition_state = {}
+                self._progress = 0.0
             return
         self._elapsed += dt
         if self._elapsed >= self.interval:
             self._elapsed = 0.0
-            self._next = random.choice(self._images)
-            self._transitioning = True
-            self._transition_progress = 0
+            if len(self._images) > 1:
+                choices = [i for i in range(len(self._images)) if i != self._current]
+                if self.transition == Transition.NONE:
+                    self._current = random.choice(choices)
+                else:
+                    self._next = random.choice(choices)
+                    self._progress = 0.0
 
     def render(self, surface: pygame.Surface) -> None:
-        if self._current is not None:
-            scaled = pygame.transform.smoothscale(self._current, surface.get_size())
-            surface.blit(scaled, (0, 0))
-        if self._transitioning and self._next is not None:
-            next_scaled = pygame.transform.smoothscale(self._next, surface.get_size())
-            if self.transition == Transition.FADE:
-                alpha = int(255 * self._transition_progress / 50)
-                next_scaled.set_alpha(alpha)
-                surface.blit(next_scaled, (0, 0))
-            elif self.transition == Transition.WIPE:
-                w = surface.get_width()
-                progress = int(w * self._transition_progress / 50)
-                surface.blit(next_scaled, (0, 0), (0, 0, progress, surface.get_height()))
-            else:
-                alpha = int(255 * self._transition_progress / 50)
-                next_scaled.set_alpha(alpha)
-                surface.blit(next_scaled, (0, 0))
+        if self._current is None:
+            return
+        size = surface.get_size()
+        surface.blit(self._get_scaled(self._current, size), (0, 0))
+        if self._next is None:
+            return
+        nxt = self._get_scaled(self._next, size)
+        if self.transition == Transition.WIPE:
+            width = int(size[0] * self._progress)
+            surface.blit(nxt, (0, 0), (0, 0, width, size[1]))
+        else:
+            nxt.set_alpha(int(255 * self._progress))
+            surface.blit(nxt, (0, 0))
+            nxt.set_alpha(None)

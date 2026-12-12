@@ -6,6 +6,7 @@ from ._registry import (
     get_effect_metadata,
     get_effect_tags,
     get_effects_by_tags,
+    set_extra_tags,
 )
 
 __all__ = [

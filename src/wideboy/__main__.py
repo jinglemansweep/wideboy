@@ -14,12 +14,14 @@ import pygame
 
 from . import __version__
 from .config import Settings, load_settings
+from .core.controller import DisplayController
 
 os.environ["SDL_VIDEO_CENTERED"] = "1"
 
 logger = logging.getLogger(__name__)
 
 _BG_ERROR_LOG_INTERVAL = 60.0  # seconds between logged background tracebacks
+_last_bg_error = -_BG_ERROR_LOG_INTERVAL
 
 
 def _setup_logging(level_name: str) -> None:
@@ -37,8 +39,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--backend",
         choices=["emulator", "hardware"],
-        default="emulator",
-        help="Display backend (default: emulator)",
+        default=None,
+        help="Display backend (default: display.backend setting)",
     )
     parser.add_argument(
         "--test-pattern",
@@ -46,35 +48,30 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Draw labelled colour bars per segment to verify wiring",
     )
     parser.add_argument(
-        "--config-dir",
+        "--root",
         type=Path,
         default=None,
-        help="Directory containing settings files (default: cwd)",
+        help="Project root holding settings, scenes, palettes and fonts (default: cwd)",
     )
     return parser
 
 
-def _create_display(settings, backend: str):
-    from .display.emulator import EmulatorDisplay
-    from .display.hardware import HardwareDisplay
-
+def _create_display(settings: Settings, backend: str):
     if backend == "hardware":
+        from .display.hardware import HardwareDisplay
+
         return HardwareDisplay(settings)
+    from .display.emulator import EmulatorDisplay
+
     return EmulatorDisplay(settings)
 
 
-def _draw_test_pattern(surface: pygame.Surface, settings) -> None:
-    from .display.remap import draw_test_pattern
-
-    draw_test_pattern(surface, settings.display.matrix.remap.output_order)
-
-
 def _start_ha(settings: Settings, entity_ids: list[str]):
+    ha_cfg = settings.homeassistant
+    if not ha_cfg.host or not ha_cfg.token:
+        return None
     from .services.homeassistant import HomeAssistantService
 
-    ha_cfg = settings.homeassistant
-    if not ha_cfg.host or not ha_cfg.token or not entity_ids:
-        return None
     svc = HomeAssistantService(
         host=ha_cfg.host,
         port=ha_cfg.port,
@@ -86,171 +83,123 @@ def _start_ha(settings: Settings, entity_ids: list[str]):
     return svc
 
 
-class DisplayState:
-    def __init__(
-        self,
-        scene: Any,
-        palettes: dict,
-        background: Any,
-        widgets: list,
-        brightness: Any,
-    ) -> None:
-        self.scene = scene
-        self.palettes = palettes
-        self.background = background
-        self.widgets = widgets
-        self.brightness = brightness
-        self.master_on: bool = True
-        self.master_level: float = 1.0
-        self.notification: dict | None = None
+def _start_mqtt(settings: Settings, controller: DisplayController):
+    if not settings.mqtt.enabled:
+        return None
+    if not settings.mqtt.host:
+        logger.warning("mqtt.enabled is set but mqtt.host is empty; MQTT disabled")
+        return None
+    from .services.mqtt_hass import MqttHassService
+
+    svc = MqttHassService(settings.mqtt, controller)
+    svc.start()
+    return svc
 
 
-def _build_scene(settings: Settings):
-    from .core.factory import (
-        add_system_overlays,
-        apply_default_tag,
-        build_background,
-        build_widgets,
-        collect_entity_ids,
-    )
-    from .core.scene import load_scene
-    from .render.brightness import BrightnessConfig, BrightnessManager
-    from .render.palette import load_palettes
+def _render_frame(
+    screen: pygame.Surface, controller: DisplayController, ha_service: Any, dt: float
+) -> None:
+    global _last_bg_error
+    state = controller.state
+    screen.fill((0, 0, 0))
+    if not state.power:
+        return
 
-    scene = load_scene(settings.scenes.file)
-    palettes = load_palettes("palettes.yml")
-    background = build_background(scene, palette_definitions=palettes)
-    apply_default_tag(background, settings.general.default_tag)
-    widgets = build_widgets(
-        scene,
-        canvas_width=settings.display.canvas.width,
-        canvas_height=settings.display.canvas.height,
-        clock_side=settings.layout.clock_side,
-    )
-    brightness = BrightnessManager(
-        background=BrightnessConfig(default=settings.brightness.background.default),
-        foreground=BrightnessConfig(default=settings.brightness.foreground.default),
-    )
-    entity_ids = collect_entity_ids(scene)
-    state = DisplayState(scene, palettes, background, widgets, brightness)
-    add_system_overlays(
-        state,
-        canvas_width=settings.display.canvas.width,
-        canvas_height=settings.display.canvas.height,
-    )
-    return state, entity_ids
+    # A buggy effect must not take down the whole display: drop the
+    # background for this frame and keep going. Throttle the log so a
+    # persistently failing effect doesn't flood the journal at full fps.
+    try:
+        state.background.update(dt)
+        state.background.render(screen)
+    except Exception:
+        screen.fill((0, 0, 0))
+        now = time.monotonic()
+        if now - _last_bg_error >= _BG_ERROR_LOG_INTERVAL:
+            _last_bg_error = now
+            logger.exception("Background render failed; skipping frame")
+
+    bg_level = state.brightness.background_level
+    if bg_level < 1.0:
+        k = int(255 * bg_level)
+        screen.fill((k, k, k), special_flags=pygame.BLEND_RGB_MULT)
+
+    if ha_service and state.tile_grids:
+        snapshot = ha_service.snapshot
+        for grid in state.tile_grids:
+            grid.set_state(snapshot)
+
+    fg_level = state.brightness.foreground_level
+    for widget in state.widgets:
+        widget.update(dt)
+        widget.render(screen, brightness=fg_level)
 
 
 async def run_loop(
     screen: pygame.Surface,
     display: Any,
-    state: DisplayState,
+    controller: DisplayController,
     ha_service: Any,
     mqtt_service: Any,
     settings: Settings,
     test_pattern: bool,
     stop_event: asyncio.Event,
 ) -> None:
-    w = settings.display.canvas.width
-    h = settings.display.canvas.height
-    fps = settings.general.fps
-    frame_time = 1.0 / fps
-    running = True
-    last_bg_error_log = -_BG_ERROR_LOG_INTERVAL
+    frame_time = 1.0 / settings.general.fps
 
-    while running and not stop_event.is_set():
+    while not stop_event.is_set():
         for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                running = False
-
-        if mqtt_service:
-            await mqtt_service.drain_commands(state)
+            if event.type == pygame.QUIT or (
+                event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
+            ):
+                return
 
         frame_start = time.monotonic()
 
+        if mqtt_service:
+            mqtt_service.drain_commands()
+
         if test_pattern:
-            _draw_test_pattern(screen, settings)
-        elif not state.master_on:
-            screen.fill((0, 0, 0))
+            from .display.remap import draw_test_pattern
+
+            draw_test_pattern(screen, settings.display.matrix.remap.output_order)
         else:
-            screen.fill((0, 0, 0))
-
-            state.brightness.update(frame_time)
-
-            # A buggy effect must not take down the whole display: drop the
-            # background for this frame and keep going. Throttle the log so a
-            # persistently failing effect doesn't flood the journal at full fps.
-            try:
-                state.background.update(frame_time)
-                state.background.render(screen)
-            except Exception:
-                screen.fill((0, 0, 0))
-                now = time.monotonic()
-                if now - last_bg_error_log >= _BG_ERROR_LOG_INTERVAL:
-                    last_bg_error_log = now
-                    logger.exception("Background render failed; skipping frame")
-
-            bg_level = state.brightness.background_level
-            if bg_level < 1.0:
-                overlay = pygame.Surface((w, h), pygame.SRCALPHA)
-                overlay.fill((0, 0, 0, int(255 * (1.0 - bg_level))))
-                screen.blit(overlay, (0, 0))
-
-            if ha_service:
-                from .widgets.tile_grid import TileGridWidget
-
-                for widget in state.widgets:
-                    if isinstance(widget, TileGridWidget):
-                        widget.set_state(ha_service.snapshot)
-
-            fg_level = state.brightness.foreground_level
-            for widget in state.widgets:
-                widget.update(frame_time)
-                widget.render(screen, brightness=fg_level)
+            _render_frame(screen, controller, ha_service, frame_time)
 
         display.present(screen)
 
         elapsed = time.monotonic() - frame_start
-        sleep_time = max(0, frame_time - elapsed)
-        if sleep_time > 0:
-            await asyncio.sleep(sleep_time)
-        else:
-            await asyncio.sleep(0)
+        await asyncio.sleep(max(0.0, frame_time - elapsed))
 
 
 async def async_main(args) -> None:
-    settings = load_settings(base_dir=args.config_dir)
+    if args.root is not None:
+        os.chdir(args.root)
+    settings = load_settings()
     _setup_logging(settings.general.log_level)
 
-    from .backgrounds.procedural._registry import set_extra_tags
+    from .backgrounds.procedural import set_extra_tags
 
     set_extra_tags(settings.effect_tags)
 
-    logger.info("wideboy v%s starting (backend=%s)", __version__, args.backend)
+    backend = args.backend or settings.display.backend
+    logger.info("wideboy v%s starting (backend=%s)", __version__, backend)
 
     pygame.init()
     pygame.mixer.quit()
 
+    controller = DisplayController(settings)
+
     w = settings.display.canvas.width
     h = settings.display.canvas.height
-    screen = pygame.display.set_mode((w, h), pygame.SRCALPHA)
+    screen = pygame.display.set_mode((w, h))
     pygame.display.set_caption(f"wideboy v{__version__}")
 
-    display = _create_display(settings, args.backend)
+    display = _create_display(settings, backend)
     display.start()
 
-    state, entity_ids = _build_scene(settings)
-
-    ha_service = _start_ha(settings, entity_ids)
-
-    mqtt_service = None
-    if settings.mqtt.enabled and settings.mqtt.host:
-        from .services.mqtt_hass import MqttHassService
-
-        mqtt_service = MqttHassService(settings.mqtt, state, settings)
-        await mqtt_service.connect()
+    ha_service = _start_ha(settings, controller.entity_ids)
+    controller.ha_service = ha_service
+    mqtt_service = _start_mqtt(settings, controller)
 
     stop_event = asyncio.Event()
 
@@ -264,31 +213,20 @@ async def async_main(args) -> None:
         with contextlib.suppress(NotImplementedError, RuntimeError, ValueError):
             loop.add_signal_handler(sig, _request_stop)
 
-    main_task = asyncio.create_task(
-        run_loop(
+    try:
+        await run_loop(
             screen,
             display,
-            state,
+            controller,
             ha_service,
             mqtt_service,
             settings,
             args.test_pattern,
             stop_event,
         )
-    )
-    mqtt_task: asyncio.Task | None = None
-    if mqtt_service:
-        mqtt_task = asyncio.create_task(mqtt_service.run())
-
-    try:
-        await main_task
     finally:
-        if mqtt_task is not None:
-            mqtt_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await mqtt_task
         if mqtt_service:
-            await mqtt_service.disconnect()
+            mqtt_service.stop()
         if ha_service:
             ha_service.stop()
         with contextlib.suppress(Exception):

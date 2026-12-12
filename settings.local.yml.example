@@ -2,8 +2,10 @@ general:
   log_level: debug
 
 display:
-  matrix:
-    enabled: true
+  backend: hardware
+
+defaults:
+  tag: festive
 
 mqtt:
   enabled: true

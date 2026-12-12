@@ -219,8 +219,9 @@ Sine-wave interference patterns. Tags: `abstract`, `calm`. Palette: `forest`.
 - **33 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
-- **Live control** from HA: on/off, brightness, effect, palette, tag filter, scene
-- **Scene-based config** in YAML with layered settings and env var overrides
+- **Live control** from HA: on/off, brightness, effect, palette, tag filter, speed, scene
+- **State survives restarts**: HA's last selections are restored from retained MQTT state
+- **Scene-based config** in validated YAML with layered settings and env var overrides
 - **Emulator mode** for local development (no Pi required)
 - **Smooth transitions** between effects (1-second crossfade each minute)
 
@@ -239,8 +240,9 @@ Requires Python 3.11+. The emulator uses [RGBMatrixEmulator](https://github.com/
 ```
 wideboy/
 ├── settings.yml              # default config
-├── secrets.yml.example       # template for HA credentials
-├── scenes/default.yml        # active scene
+├── settings.local.yml.example # template for local overrides
+├── secrets.yml.example       # template for HA/MQTT credentials
+├── scenes/                   # scene files (defaults.scene picks one)
 ├── palettes.yml              # colour palettes
 ├── fonts/                    # white-rabbit, bitstream-vera, fontawesome-solid
 ├── assets/backgrounds/       # user-provided slideshow images
@@ -250,7 +252,7 @@ wideboy/
     ├── __main__.py           # entrypoint + main loop
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
-    ├── core/                 # scene loader, factory, layer base, anchoring
+    ├── core/                 # controller, scene loader, factory, layer base, anchoring
     ├── backgrounds/          # image, slideshow, gif, procedural (33 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS

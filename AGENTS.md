@@ -18,7 +18,9 @@ src/wideboy/
   __main__.py              # Entry point, async main loop
   config.py                # Pydantic settings models, YAML config loader
   core/
-    scene.py               # Scene YAML parsing
+    controller.py          # DisplayController: runtime controls (scene/effect/tag/palette/
+                           #   speed/power/brightness), scene loading, DisplayState
+    scene.py               # Scene YAML parsing (pydantic, unknown keys rejected)
     factory.py             # Wires backgrounds + widgets from scene config
     layer.py               # Base Layer (cached surface, z-order, visibility)
     anchor.py              # Anchor-relative positioning (resolve_position)
@@ -42,11 +44,11 @@ src/wideboy/
     palette.py             # Palette model + PaletteClock for palette cycling
     text.py                # Bitmap font rendering
     icons.py               # Material Design Icons rendering
-    brightness.py          # Brightness manager with scheduled transitions
+    brightness.py          # Background/foreground brightness levels
     image.py               # Image loading and scaling
   services/
-    homeassistant.py       # HA WebSocket state polling
-    mqtt_hass.py           # MQTT Discovery + remote control commands
+    homeassistant.py       # HA WebSocket entity subscription (background thread)
+    mqtt_hass.py           # MQTT discovery, commands, retained-state restore
   display/
     emulator.py            # pygame window output (dev)
     hardware.py            # rpi-rgb-led-matrix driver (Pi)
@@ -56,7 +58,7 @@ src/wideboy/
 Top-level files:
 
 ```
-scenes/default.yml         # Scene definition (backgrounds, widgets, HA entities)
+scenes/<name>.yml          # Scene definitions (backgrounds, widgets, HA entities)
 settings.yml               # Committed defaults
 settings.local.yml         # Local overrides (gitignored)
 secrets.yml                # Credentials (gitignored)
@@ -73,7 +75,16 @@ Config deep-merges three YAML files in order:
 settings.yml  →  settings.local.yml  →  secrets.yml
 ```
 
-Only `settings.yml` is committed. Pydantic models live in `config.py` — add new fields there. Environment variables override via `WIDEBOY_<SECTION>__<KEY>` (double underscore delimiter).
+Only `settings.yml` is committed and it lists every key with its default (`tests/test_config.py` checks it matches the models). Pydantic models live in `config.py` — add new fields there. Unknown keys are rejected (`extra="forbid"`). Environment variables override all files via `WIDEBOY_<SECTION>__<KEY>` (double underscore delimiter). Paths are relative to the project root (cwd, or `--root`).
+
+## Runtime controls
+
+Everything HA controls over MQTT is a *control* (`CONTROL_NAMES` in `core/controller.py`): `scene`, `tag`, `effect`, `palette`, `speed`, `power`, `brightness`, `fg_brightness`. Startup values come from the `defaults:` settings section (`ControlsConfig`); retained MQTT state overrides them on startup.
+
+- Change state only via `DisplayController.apply()`; it validates and returns the set of controls that changed.
+- MQTT callbacks run on paho's thread and only enqueue; `MqttHassService.drain_commands()` applies them on the main thread each frame.
+- Backgrounds expose the control API on `Background` (`set_effect`, `set_tag`, `set_palette`, `set_speed`, `effect_names`, `effect_tags`, `current_effect`, `locked_effect`). Don't reach into private attributes.
+- Adding a control: field on `ControlsConfig` + `settings.yml`, `_set_<name>` in the controller, entry in `CONTROL_NAMES`, an `EntitySpec` + encode/decode in `mqtt_hass.py`, and the MQTT table in `docs/config.md`.
 
 The top-level `effect_tags` setting (`dict[str, list[str]]`) adds user-defined tags to effects. These merge with built-in tags at startup via `set_extra_tags()` in `_registry.py`. Merged tags flow through `get_effect_tags()`, `get_effects_by_tags()`, `get_effect_metadata()`, `get_all_tags()`, and `CompositeBackground` tag filtering. See `docs/config.md` for usage.
 
@@ -102,7 +113,7 @@ The top-level `effect_tags` setting (`dict[str, list[str]]`) adds user-defined t
 1. Create `src/wideboy/widgets/<name>.py`
 2. Subclass `Widget` from `widgets.base` (extends `Layer`).
 3. Implement `update(dt)` and `_render(surface)`. The `Layer` base handles dirty-checking and blitting.
-4. Wire in `core/factory.py`: add a type case in `build_widgets()`, then configure in `scenes/default.yml`.
+4. Wire in `core/factory.py`: add a type case in `build_widgets()`, add the type to `WidgetDef.type` in `core/scene.py`, then configure in `scenes/default.yml`.
 
 ## Documentation
 

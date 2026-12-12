@@ -2,45 +2,90 @@
 
 ## Settings files
 
-Settings are loaded in precedence order, with later files overriding earlier ones:
+Settings are merged in this order, with later sources overriding earlier ones:
 
-1. `settings.yml` -- defaults (committed)
-2. `settings.local.yml` -- local overrides (gitignored)
-3. `secrets.yml` -- sensitive values (gitignored)
-4. `WIDEBOY_*` env vars (nested via `__`, e.g. `WIDEBOY_DISPLAY__MATRIX__BRIGHTNESS=50`)
+1. `settings.yml`: committed defaults, listing every key
+2. `settings.local.yml`: local overrides (gitignored)
+3. `secrets.yml`: credentials (gitignored)
+4. `WIDEBOY_*` env vars, nested via `__`, for example `WIDEBOY_GENERAL__FPS=20` or `WIDEBOY_DEFAULTS__TAG=festive`
+
+YAML files are deep-merged, so an override file only needs the keys it changes.
+Unknown keys are an error: a typo or an outdated key stops startup with a
+validation message naming it.
+
+All paths (scenes, palettes, fonts and images in scene files) are relative to
+the project root. That is the working directory, or `--root <dir>`.
 
 ## Key settings
 
-| Section | Key | Default | Description |
-|---|---|---|---|
+| Key | Default | Description |
+|---|---|---|
 | `general.log_level` | `info` | `debug`, `info`, `warning`, `error` |
 | `general.fps` | `30` | Target frame rate |
-| `general.default_tag` | `""` | Effect tag to filter the rotation by on startup and scene reload (`""` = all; see [Default tag](#default-tag)) |
+| `defaults.*` | | Startup values for the controls; see [Startup defaults and MQTT restore](#startup-defaults-and-mqtt-restore) |
+| `display.backend` | `emulator` | `emulator` or `hardware`; `--backend` overrides it |
 | `display.canvas.width` | `768` | Logical display width |
 | `display.canvas.height` | `64` | Logical display height |
-| `display.matrix.enabled` | `false` | Enable hardware matrix (disable for emulator) |
-| `display.matrix.brightness` | `50` | 0-100 |
+| `display.matrix.driver.brightness` | `50` | Hardware panel brightness, 0-100 |
 | `display.matrix.driver.chain` | `2` | Panels per chain |
 | `display.matrix.driver.parallel` | `3` | Number of parallel chains |
+| `display.matrix.driver.no_drop_privs` | `true` | Keep root after the matrix driver starts |
 | `display.matrix.remap.output_order` | `[0, 1, 2]` | Remap output order |
+| `layout.clock_side` | `right` | `right` or `left`; `left` mirrors side-anchored widgets (see [Clock](#clock)) |
+| `paths.scenes` | `scenes` | Directory of scene files |
+| `paths.palettes` | `palettes.yml` | Palette definitions file |
 | `homeassistant.host` | `""` | HA hostname or IP |
 | `homeassistant.port` | `8123` | HA port |
-| `homeassistant.token` | `""` | Long-lived access token |
-| `homeassistant.ssl` | `false` | Use HTTPS |
-| `mqtt.enabled` | `false` | Enable MQTT |
+| `homeassistant.token` | `""` | Long-lived access token (put in `secrets.yml`) |
+| `homeassistant.ssl` | `false` | Use `wss://` |
+| `mqtt.enabled` | `false` | Enable MQTT control |
 | `mqtt.host` | `""` | MQTT broker hostname |
 | `mqtt.port` | `1883` | MQTT broker port |
 | `mqtt.username` | `""` | MQTT username |
-| `mqtt.password` | `""` | MQTT password (prefer `secrets.yml`) |
-| `mqtt.device_id` | `wideboy` | MQTT device identifier |
+| `mqtt.password` | `""` | MQTT password (put in `secrets.yml`) |
+| `mqtt.discovery_prefix` | `homeassistant` | HA discovery prefix |
+| `mqtt.device_id` | `wideboy` | MQTT device identifier and topic root |
 | `mqtt.device_name` | `Wideboy LED Display` | HA device name |
-| `scenes.file` | `scenes/default.yml` | Active scene file |
-| `paths.backgrounds` | `assets/backgrounds` | Slideshow image directory |
-| `paths.fonts` | `fonts` | Font directory |
-| `brightness.background.default` | `1.0` | Background brightness multiplier |
-| `brightness.foreground.default` | `1.0` | Foreground brightness multiplier |
-| `layout.clock_side` | `right` | `right` or `left`; `left` mirrors side-anchored widgets (see [Clock](#clock)) |
+| `notification.duration` | `30` | Seconds a notification stays on screen |
 | `effect_tags` | `{}` | Extra tags per effect (see [Custom effect tags](#custom-effect-tags)) |
+
+## Startup defaults and MQTT restore
+
+The `defaults:` section holds one key per control that Home Assistant can
+change over MQTT:
+
+```yaml
+defaults:
+  power: true
+  brightness: 80       # background brightness, %
+  fg_brightness: 80    # widget brightness, %
+  scene: default       # file name under paths.scenes, without .yml
+  effect: auto         # auto = rotate; or an effect name to pin
+  tag: all             # all, or an effect tag to rotate within
+  palette: auto        # auto = each effect's default palette
+  speed: 1.0           # animation speed multiplier, 0.1-5.0
+```
+
+When MQTT is enabled, wideboy reads its own retained state topics back from the
+broker on startup and applies them before it publishes anything. Whatever Home
+Assistant last set survives a restart, and `defaults:` only applies to controls
+with no retained state. To go back to the defaults, set the entities from HA,
+or clear the retained topics, for example
+`mosquitto_pub -r -n -t wideboy/tag/state`.
+
+Precedence, highest first:
+
+1. Retained MQTT state, or a command from HA
+2. `defaults:` in settings
+3. Per-background `settings` in the scene (`palette`, `speed`)
+4. The effect's own default palette
+
+`speed` multiplies a background's scene `speed`. A `palette` other than `auto`
+replaces every effect's palette, and the replacement stays across rotation.
+
+A value that doesn't fit the active scene logs a warning and falls back to
+`all`/`auto`. For example, a tag none of the scene's effects have, or an effect
+the scene doesn't include.
 
 ## Scene format
 
@@ -81,6 +126,18 @@ Each palette has five colour channels used by effects.
 ### Backgrounds
 
 Multiple backgrounds can be listed. They rotate every minute with a 1-second crossfade.
+If `backgrounds` is omitted, the scene rotates through every procedural effect.
+
+A background can be limited to a time window with `after` and/or `before`
+(`"HH:MM"`, can wrap past midnight):
+
+```yaml
+backgrounds:
+  - type: procedural
+    tags: [calm]
+    after: "21:00"
+    before: "07:00"
+```
 
 #### Procedural effects (tag-based)
 
@@ -163,14 +220,14 @@ backgrounds:
     settings:
       path: assets/backgrounds/hero.png
 
-# Slideshow (random images from directory)
+# Slideshow (random images from a directory, scaled to the canvas)
 backgrounds:
   - type: slideshow
     settings:
       path: assets/backgrounds
       interval: 60
       transition: fade       # fade | wipe | none
-      transition_speed: 8
+      transition_seconds: 1.5
 
 # Animated GIF
 backgrounds:
@@ -208,23 +265,6 @@ effect_tags:
 effect_tags:
   plasma: [morning]    # result: [morning], not [evening, morning]
 ```
-
-### Default tag
-
-`general.default_tag` sets the tag filter the background rotation starts with,
-the same as picking that tag from the HASS tag dropdown. Handy for seasonal
-sets without touching the scene file:
-
-```yaml
-# settings.local.yml
-general:
-  default_tag: festive
-```
-
-It is applied on startup and again whenever the scene is reloaded. Selecting a
-different tag over MQTT still overrides it until the next restart. Custom tags
-from [`effect_tags`](#custom-effect-tags) work too. An unknown tag logs a
-warning and leaves the rotation unfiltered.
 
 ### Widgets
 
@@ -333,38 +373,48 @@ homeassistant:
 | Anchor | Position offset from |
 |--------|---------------------|
 | `top-left` (default) | Top-left corner |
+| `top-center` | Top edge, centered (`x` shifts from center) |
 | `top-right` | Top-right corner |
 | `bottom-left` | Bottom-left corner |
+| `bottom-center` | Bottom edge, centered (`x` shifts from center) |
 | `bottom-right` | Bottom-right corner |
 
 ## MQTT / Home Assistant control
 
 When MQTT is enabled, wideboy publishes Home Assistant discovery entities:
 
-| Entity | Type | Description |
-|--------|------|-------------|
-| `light` | Light | Master on/off + background brightness |
-| `fg_brightness` | Number | Foreground brightness (0-100%) |
-| `effect_speed` | Number | Effect animation speed (0.1-5.0) |
-| `scene` | Select | Switch scene file (reloads) |
-| `effect` | Select | Lock to specific effect, or `auto` to resume rotation |
-| `tag` | Select | Filter effects by tag, or `all` |
-| `palette` | Select | Override palette for current effect |
-| `notify` | Notify | Send a text notification to the display (scrolling banner, 30s) |
+| Entity | Type | Control | Description |
+|--------|------|---------|-------------|
+| `light` | Light | `power`, `brightness` | Master on/off + background brightness (0-100%) |
+| `fg_brightness` | Number | `fg_brightness` | Widget brightness (0-100%) |
+| `speed` | Number | `speed` | Animation speed multiplier (0.1-5.0) |
+| `scene` | Select | `scene` | Switch scene file |
+| `effect` | Select | `effect` | Pin an effect from the scene, or `auto` to rotate |
+| `tag` | Select | `tag` | Rotate only effects with this tag, or `all` |
+| `palette` | Select | `palette` | Palette for every effect, or `auto` for each effect's default |
+| `active_effect` | Sensor | | The effect on screen right now (read-only) |
+| `notify` | Notify | | Show a scrolling text banner for `notification.duration` seconds |
 
-Topics follow the pattern `{device_id}/{entity}/set` for commands and
-`{device_id}/{entity}/state` for state updates.
+Topics are `{device_id}/{entity}/set` for commands and
+`{device_id}/{entity}/state` for state (retained). Availability is
+`{device_id}/status`. Discovery goes to
+`{discovery_prefix}/{component}/{device_id}/{entity}/config`.
 
-Discovery is published to `{discovery_prefix}/component/{device_id}/{entity}/config`.
+MQTT messages are queued and applied on the render thread between frames.
+If the broker is unreachable, wideboy keeps running and retries in the background.
 
 ### Behaviour
 
-- Selecting an **effect** locks rotation to that effect until `auto` is selected or the
-  scene is reloaded.
-- Selecting a **tag** filters the rotation pool and unlocks any locked effect.
-- Selecting a **palette** applies to the currently active effect only.
-- **Scene** changes reload the full scene file and reset all overrides.
-- **Notify** publishes a message to `{device_id}/notify/set`; it appears as a scrolling banner overlay for 30 seconds.
+- Selecting an **effect** pins rotation to that effect until `auto` is selected.
+- Selecting a **tag** filters the rotation pool and resets **effect** to `auto`.
+- **Palette** and **speed** apply to every effect in the scene and persist across rotation.
+- Changing the **scene** rebuilds backgrounds and widgets, then re-applies tag, effect,
+  palette and speed. Values the new scene can't use fall back to `all`/`auto`. The effect
+  and tag option lists are republished for the new scene.
+- Invalid values (unknown scene, effect, tag or palette) are rejected, logged, and the
+  current state is republished so HA stays in sync.
+- All state is restored from the broker on restart; see
+  [Startup defaults and MQTT restore](#startup-defaults-and-mqtt-restore).
 
 ### Usage from Home Assistant
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from ..backgrounds.base import Background
 from ..backgrounds.composite import CompositeBackground
@@ -10,7 +9,7 @@ from ..backgrounds.image import ImageBackground
 from ..backgrounds.slideshow import SlideshowBackground
 from ..core.anchor import resolve_position
 from ..core.scene import SceneDef
-from ..render.palette import Palette, PaletteClock
+from ..render.palette import Palette, PaletteClock, PaletteResolver
 from ..widgets.clock import ClockWidget
 from ..widgets.tile_grid import TILE_GRID_DEFAULTS, Tile, TileGridWidget
 
@@ -41,21 +40,6 @@ def _build_tile_grid(position, settings: dict) -> TileGridWidget:
     return TileGridWidget(columns=columns, position=position, **options)
 
 
-def apply_default_tag(background: Background, tag: str) -> None:
-    """Apply the configured startup tag filter to a rotating background."""
-    if not tag or tag == "all":
-        return
-    if not isinstance(background, CompositeBackground):
-        logger.warning("default_tag %r ignored: scene has no rotating background", tag)
-        return
-    from ..backgrounds.procedural import get_all_tags
-
-    if tag not in get_all_tags():
-        logger.warning("default_tag %r matches no effects; ignoring", tag)
-        return
-    background.set_tag(tag)
-
-
 def build_background(
     scene: SceneDef,
     palette_definitions: dict[str, Palette] | None = None,
@@ -67,7 +51,7 @@ def build_background(
     backgrounds = []
     conditions = []
     for bg_def in scene.backgrounds:
-        cls = bg_types.get(bg_def.type, ImageBackground)
+        cls = bg_types[bg_def.type]
         if bg_def.type == "procedural":
             settings = bg_def.settings.copy()
             effect_palette = settings.pop("palette", None)
@@ -79,7 +63,7 @@ def build_background(
                 for effect_name, effect in matched.items():
                     s = {"effect": effect_name, "speed": settings.get("speed", 1.0)}
                     palette_name = effect_palette or effect.default_palette
-                    resolver = _SharedClockResolver(clock, palette_name)
+                    resolver = PaletteResolver(clock, palette_name)
                     s["_palette_resolver"] = resolver
                     backgrounds.append(cls(settings=s))
                     conditions.append(bg_def.condition)
@@ -93,7 +77,7 @@ def build_background(
                         effect_palette = effect.default_palette
                     else:
                         effect_palette = scene.palette_config.default
-                resolver = _SharedClockResolver(clock, effect_palette)
+                resolver = PaletteResolver(clock, effect_palette)
                 settings["_palette_resolver"] = resolver
                 backgrounds.append(cls(settings=settings))
                 conditions.append(bg_def.condition)
@@ -104,26 +88,6 @@ def build_background(
     if len(backgrounds) == 1:
         return backgrounds[0]
     return CompositeBackground(backgrounds=backgrounds, conditions=conditions)
-
-
-class _SharedClockResolver:
-    def __init__(self, clock: PaletteClock, base_name: str) -> None:
-        self._clock = clock
-        self._base_name = base_name
-
-    def update(self, dt: float, now=None) -> None:
-        self._clock.update(dt, now)
-
-    def set_base_name(self, name: str) -> None:
-        self._base_name = name
-
-    @property
-    def base_name(self) -> str:
-        return self._base_name
-
-    @property
-    def palette(self) -> Palette:
-        return self._clock.resolve(self._base_name)
 
 
 def _mirror_anchor(anchor: str) -> str:
@@ -197,15 +161,3 @@ def collect_entity_ids(scene: SceneDef) -> list[str]:
                     if eid and eid not in ids:
                         ids.append(eid)
     return ids
-
-
-def add_system_overlays(state: Any, canvas_width: int = 768, canvas_height: int = 64) -> None:
-    from ..widgets.notification import NotificationOverlay
-
-    state.widgets.append(
-        NotificationOverlay(
-            state,
-            canvas_width=canvas_width,
-            canvas_height=canvas_height,
-        )
-    )

@@ -169,13 +169,6 @@ class PaletteConfig:
             fade_seconds=float(data.get("fade_seconds", 3.0)),
         )
 
-    def with_default(self, name: str) -> PaletteConfig:
-        return PaletteConfig(
-            default=name,
-            rules=self.rules,
-            fade_seconds=self.fade_seconds,
-        )
-
 
 class PaletteClock:
     def __init__(
@@ -238,16 +231,30 @@ class PaletteClock:
 
 
 class PaletteResolver:
-    def __init__(
-        self,
-        definitions: dict[str, Palette],
-        config: PaletteConfig,
-    ) -> None:
-        self._clock = PaletteClock(definitions, config)
-        self._base_name = config.default
+    """Resolves one background's palette against a clock shared by the scene.
+
+    All backgrounds in a scene share one ``PaletteClock`` so time-of-day palette
+    rules fade in step, with no flash when the background rotates. ``base_name``
+    can be overridden at runtime; ``reset()`` restores the original name.
+    """
+
+    def __init__(self, clock: PaletteClock, base_name: str) -> None:
+        self._clock = clock
+        self._default_name = base_name
+        self._base_name = base_name
 
     def update(self, dt: float, now: datetime | None = None) -> None:
         self._clock.update(dt, now)
+
+    def set_base_name(self, name: str) -> None:
+        self._base_name = name
+
+    def reset(self) -> None:
+        self._base_name = self._default_name
+
+    @property
+    def base_name(self) -> str:
+        return self._base_name
 
     @property
     def palette(self) -> Palette:

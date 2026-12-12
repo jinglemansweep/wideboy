@@ -1,218 +1,233 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from wideboy.config import MqttConfig, Settings
-from wideboy.services.mqtt_hass import MqttHassService
+import pytest
+from conftest import make_controller
+
+from wideboy.config import MqttConfig
+from wideboy.services.mqtt_hass import ENTITIES, MqttHassService
 
 
-def _make_state(effect_name: str = "plasma") -> MagicMock:
-    state = MagicMock()
-    state.master_on = True
-    state.master_level = 1.0
-    state.brightness = MagicMock()
-    state.brightness.foreground_level = 0.8
-    state.brightness.background_level = 0.8
-    state.brightness.has_bg_override = False
-    state.brightness.has_fg_override = False
-    state.background = MagicMock()
-    state.background._effect_name = effect_name
-    state.widgets = []
-    return state
-
-
-def _make_service(effect_name: str = "plasma") -> MqttHassService:
+@pytest.fixture
+def svc(scenes):
     cfg = MqttConfig(
         enabled=True,
         host="localhost",
-        port=1883,
         device_id="test_display",
         device_name="Test Display",
     )
-    state = _make_state(effect_name)
-    settings = Settings()
-    svc = MqttHassService(cfg, state, settings)
+    service = MqttHassService(cfg, make_controller(scenes))
+    service._client = MagicMock()
+    return service
+
+
+def _msg(topic: str, payload: str | bytes):
+    if isinstance(payload, str):
+        payload = payload.encode()
+    return SimpleNamespace(topic=topic, payload=payload)
+
+
+def _restored(svc) -> MqttHassService:
+    """Finish the startup restore with nothing retained."""
+    svc._dispatch("connected", "", "")
+    svc._restore_deadline = 0
+    svc.drain_commands()
+    svc._client.reset_mock()
     return svc
 
 
-def test_initial_state():
-    svc = _make_service("aurora")
-    assert svc._current_state["state"] == "ON"
-    assert svc._current_state["brightness"] == 255
-    assert svc._current_state["effect"] == "aurora"
+def _send(svc, object_id: str, payload: str) -> None:
+    svc._on_message(None, None, _msg(f"test_display/{object_id}/set", payload))
+    svc.drain_commands()
 
 
-def test_device_info():
-    svc = _make_service()
-    info = svc._device_info()
-    assert info["identifiers"] == ["test_display"]
-    assert info["name"] == "Test Display"
+def _published(svc) -> dict[str, str]:
+    return {c.args[0]: c.args[1] for c in svc._client.publish.call_args_list}
 
 
-def test_discovery_payload_light():
-    svc = _make_service()
-    payload = svc._discovery_payload("light", "light")
-    assert payload["~"] == "test_display/light"
-    assert payload["unique_id"] == "test_display_light"
-    assert payload["brightness"] is True
-    assert payload["schema"] == "json"
-    assert "availability_topic" in payload
+# -- threading ---------------------------------------------------------------
 
 
-def test_discovery_payload_number():
-    svc = _make_service()
-    payload = svc._discovery_payload("number", "fg_brightness")
-    assert payload["min"] == 0
-    assert payload["max"] == 100
-    assert payload["step"] == 1
-    assert payload["unit_of_measurement"] == "%"
+def test_messages_are_queued_not_applied(svc):
+    _restored(svc)
+    svc._on_message(None, None, _msg("test_display/tag/set", "festive"))
+    assert svc._ctrl.controls.tag == "all"  # nothing applied on the paho thread
+    svc.drain_commands()
+    assert svc._ctrl.controls.tag == "festive"
 
 
-def test_discovery_payload_effect_speed():
-    svc = _make_service()
-    payload = svc._discovery_payload("number", "effect_speed")
-    assert payload["min"] == 0.1
-    assert payload["max"] == 5.0
+def test_foreign_topics_ignored(svc):
+    _restored(svc)
+    svc._on_message(None, None, _msg("other/tag/set", "festive"))
+    svc._on_message(None, None, _msg("test_display/tag/config", "festive"))
+    svc.drain_commands()
+    assert svc._ctrl.controls.tag == "all"
 
 
-def test_available_effects():
-    svc = _make_service()
-    effects = svc._get_available_effects()
-    assert "plasma" in effects
-    assert "aurora" in effects
-    assert "auto" in effects
-    from wideboy.backgrounds.procedural import EFFECTS
-
-    assert len(effects) == len(EFFECTS) + 1  # effects + "auto"
+# -- restore -----------------------------------------------------------------
 
 
-def test_handle_light_on():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command(
-        "test_display/light/set",
-        json.dumps({"state": "ON", "brightness": 128}),
+def test_restore_applies_retained_state_in_order(svc):
+    svc._dispatch("connected", "", "")
+    for object_id, payload in [
+        ("effect", "plasma"),
+        ("palette", "ocean"),
+        ("scene", "single"),
+        ("light", json.dumps({"state": "OFF", "brightness": 30})),
+        ("speed", "2"),
+        ("active_effect", "tetris"),
+    ]:
+        svc._on_message(None, None, _msg(f"test_display/{object_id}/state", payload))
+    svc.drain_commands()
+    assert svc._ctrl.controls.scene == "rotate"  # still inside the restore window
+
+    svc._restore_deadline = 0
+    svc.drain_commands()
+    c = svc._ctrl.controls
+    assert (c.scene, c.effect, c.palette, c.speed) == ("single", "plasma", "ocean", 2.0)
+    assert (c.power, c.brightness) == (False, 30)
+    svc._client.unsubscribe.assert_called_once_with("test_display/+/state")
+    published = _published(svc)
+    assert published["test_display/effect/state"] == "plasma"
+    assert "homeassistant/select/test_display/effect/config" in published
+
+
+def test_restore_migrates_legacy_values(svc):
+    svc._dispatch("connected", "", "")
+    svc._on_message(None, None, _msg("test_display/effect_speed/state", "2.5"))
+    svc._on_message(
+        None, None, _msg("test_display/light/state", json.dumps({"state": "ON", "brightness": 255}))
     )
-    assert svc._current_state["state"] == "ON"
-    assert svc._current_state["brightness"] == 128
-    assert svc._state.master_on is True
-    assert abs(svc._state.master_level - 128 / 255) < 0.01
+    svc._restore_deadline = 0
+    svc.drain_commands()
+    assert svc._ctrl.controls.speed == 2.5
+    assert svc._ctrl.controls.brightness == 100
+    published = _published(svc)
+    assert published["homeassistant/number/test_display/effect_speed/config"] == ""
 
 
-def test_handle_light_off():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command(
-        "test_display/light/set",
-        json.dumps({"state": "OFF"}),
-    )
-    assert svc._state.master_on is False
+def test_restore_ignores_bad_values(svc):
+    svc._dispatch("connected", "", "")
+    svc._on_message(None, None, _msg("test_display/tag/state", "no-such-tag"))
+    svc._on_message(None, None, _msg("test_display/light/state", "not json"))
+    svc._restore_deadline = 0
+    svc.drain_commands()
+    assert svc._ctrl.controls.tag == "all"
+    assert svc._ctrl.controls.power is True
 
 
-def test_handle_fg_brightness():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command("test_display/fg_brightness/set", "75")
-    assert svc._current_state["fg_brightness"] == 75
-    svc._state.brightness.set_foreground.assert_called_once_with(0.75)
+def test_commands_during_restore_are_deferred(svc):
+    svc._dispatch("connected", "", "")
+    svc._on_message(None, None, _msg("test_display/tag/state", "calm"))
+    svc._on_message(None, None, _msg("test_display/tag/set", "festive"))
+    svc.drain_commands()
+    assert svc._ctrl.controls.tag == "all"
+    svc._restore_deadline = 0
+    svc.drain_commands()
+    assert svc._ctrl.controls.tag == "festive"  # the newer command wins
 
 
-def test_handle_effect_speed():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command("test_display/effect_speed/set", "2.5")
-    assert svc._current_state["effect_speed"] == 2.5
+def test_reconnect_republishes_without_restore(svc):
+    _restored(svc)
+    svc._dispatch("disconnected", "", "")
+    svc._dispatch("connected", "", "")
+    svc._client.unsubscribe.assert_not_called()
+    assert "test_display/tag/state" in _published(svc)
 
 
-def test_handle_invalid_brightness():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command("test_display/fg_brightness/set", "not_a_number")
-    svc._state.brightness.set_foreground.assert_not_called()
+# -- commands ----------------------------------------------------------------
 
 
-def test_handle_invalid_json_light():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command("test_display/light/set", "not json")
-    assert svc._current_state["state"] == "ON"
+def test_light_command(svc):
+    _restored(svc)
+    _send(svc, "light", json.dumps({"state": "ON", "brightness": 50}))
+    assert svc._ctrl.state.brightness.background_level == pytest.approx(0.5)
+    _send(svc, "light", json.dumps({"state": "OFF"}))
+    assert svc._ctrl.state.power is False
+    assert json.loads(_published(svc)["test_display/light/state"]) == {
+        "state": "OFF",
+        "brightness": 50,
+    }
 
 
-def test_publish_state_retained():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._publish_state("light")
-    svc._client.publish.assert_called_once()
-    args = svc._client.publish.call_args
-    assert args[0][0] == "test_display/light/state"
-    assert args[1]["retain"] is True
+def test_invalid_payloads_leave_state_and_resync(svc):
+    _restored(svc)
+    _send(svc, "light", "not json")
+    _send(svc, "fg_brightness", "not_a_number")
+    assert svc._ctrl.controls.power is True
+    published = _published(svc)
+    assert published["test_display/fg_brightness/state"] == "80"
+    assert "test_display/light/state" in published
 
 
-def test_publish_offline_on_disconnect():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._client.publish = MagicMock()
-    svc._client.loop_stop = MagicMock()
-    svc._client.disconnect = MagicMock()
-    import asyncio
-
-    asyncio.run(svc.disconnect())
-    first_call = svc._client.publish.call_args_list[0]
-    assert first_call[0][0] == "test_display/status"
-    assert first_call[0][1] == "offline"
+def test_tag_command_republishes_effect(svc):
+    _restored(svc)
+    _send(svc, "effect", "tetris")
+    svc._client.reset_mock()
+    _send(svc, "tag", "festive")
+    published = _published(svc)
+    assert published["test_display/tag/state"] == "festive"
+    assert published["test_display/effect/state"] == "auto"
 
 
-def test_available_tags():
-    svc = _make_service()
-    tags = svc._get_available_tags()
-    assert "all" in tags
-    assert "retro" in tags
-    assert "calm" in tags
+def test_rejected_scene_is_echoed_back(svc):
+    _restored(svc)
+    _send(svc, "scene", "../../etc/passwd")
+    assert svc._ctrl.controls.scene == "rotate"
+    assert _published(svc)["test_display/scene/state"] == "rotate"
 
 
-def test_available_palettes():
-    svc = _make_service()
-    palettes = svc._get_available_palettes()
-    assert "neon" in palettes
-    assert "ocean" in palettes
-    assert "mono" in palettes
+def test_scene_change_republishes_discovery(svc):
+    _restored(svc)
+    _send(svc, "scene", "single")
+    published = _published(svc)
+    payload = json.loads(published["homeassistant/select/test_display/tag/config"])
+    assert payload["options"] == ["all", *sorted(svc._ctrl.state.background.effect_tags())]
 
 
-def test_handle_tag_command():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command("test_display/tag/set", "retro")
-    assert svc._current_state["tag"] == "retro"
+def test_notify(svc):
+    _restored(svc)
+    _send(svc, "notify", "Hello world!")
+    assert svc._ctrl.state.notification["text"] == "Hello world!"
 
 
-def test_handle_palette_command():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command("test_display/palette/set", "ocean")
-    assert svc._current_state["palette"] == "ocean"
+def test_active_effect_published_on_change(svc):
+    _restored(svc)
+    svc.drain_commands()
+    svc._client.publish.assert_not_called()  # already published after restore
+    svc._ctrl.apply("effect", "tetris")  # e.g. rotation, outside MQTT
+    svc.drain_commands()
+    assert _published(svc)["test_display/active_effect/state"] == "tetris"
+    svc._client.reset_mock()
+    svc.drain_commands()
+    svc._client.publish.assert_not_called()
 
 
-def test_handle_effect_auto():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command("test_display/effect/set", "auto")
-    assert svc._current_state["effect"] == "auto"
+# -- discovery ---------------------------------------------------------------
 
 
-def test_discovery_payload_notify():
-    svc = _make_service()
-    payload = svc._discovery_payload("notify", "notify")
-    assert payload["command_topic"] == "~/set"
-    assert "state_topic" not in payload
-    assert payload["unique_id"] == "test_display_notify"
+def test_discovery_payloads(svc):
+    by_id = {e.object_id: svc._discovery_payload(e) for e in ENTITIES}
+    light = by_id["light"]
+    assert light["unique_id"] == "test_display_light"
+    assert light["brightness_scale"] == 100
+    assert light["command_topic"] == "test_display/light/set"
+    assert light["availability_topic"] == "test_display/status"
+    assert light["device"]["identifiers"] == ["test_display"]
+    assert by_id["speed"]["max"] == 5.0
+    assert "state_topic" not in by_id["notify"]
+    assert "command_topic" not in by_id["active_effect"]
+    assert by_id["scene"]["options"] == ["broken", "rotate", "single"]
+    effects = by_id["effect"]["options"]
+    assert effects[0] == "auto" and "plasma" in effects
+    assert by_id["palette"]["options"][0] == "auto"
 
 
-def test_handle_notify():
-    svc = _make_service()
-    svc._client = MagicMock()
-    svc._handle_command("test_display/notify/set", "Hello world!")
-    assert svc._state.notification is not None
-    assert svc._state.notification["text"] == "Hello world!"
-    assert "received_at" in svc._state.notification
-    assert "expire_time" in svc._state.notification
+def test_stop_publishes_offline(svc):
+    svc.stop()
+    first = svc._client.publish.call_args_list[0]
+    assert first.args[:2] == ("test_display/status", "offline")
+    svc._client.disconnect.assert_called_once()

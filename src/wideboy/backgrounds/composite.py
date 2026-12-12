@@ -11,7 +11,17 @@ from .base import Background
 logger = logging.getLogger(__name__)
 
 
+def _name(bg: Background) -> str:
+    return bg.current_effect or type(bg).__name__
+
+
 class CompositeBackground(Background):
+    """Rotates through child backgrounds once a minute with a crossfade.
+
+    Children can be restricted by a time-of-day condition and by a tag filter.
+    Palette and speed overrides apply to every child, so they survive rotation.
+    """
+
     def __init__(
         self,
         backgrounds: list[Background],
@@ -29,72 +39,108 @@ class CompositeBackground(Background):
         self._last_dt = 0.0
         self._locked = False
         self._tag_filter = ""
+        # Per-child tag match for the current filter (True when unfiltered).
+        self._tag_ok = [True] * len(backgrounds)
+        self._fade_surfaces: tuple[pygame.Surface, pygame.Surface] | None = None
 
-    def _active_indices(self, now=None) -> list[int]:
-        if now is None:
-            now = datetime.now()
-        t = now.time()
-        indices = []
-        for i, cond in enumerate(self._conditions):
-            if cond is None or cond.matches(t):
-                if self._tag_filter:
-                    bg = self._backgrounds[i]
-                    effect_name = getattr(bg, "_effect_name", "")
-                    from ..backgrounds.procedural import EFFECTS, get_effect_tags
+    # -- selection ---------------------------------------------------------
 
-                    effect = EFFECTS.get(effect_name)
-                    if effect and self._tag_filter not in get_effect_tags(effect_name):
-                        continue
-                indices.append(i)
-        return indices if indices else list(range(len(self._backgrounds)))
+    def _active_indices(self, now: datetime | None = None) -> list[int]:
+        t = (now or datetime.now()).time()
+        indices = [
+            i
+            for i, cond in enumerate(self._conditions)
+            if self._tag_ok[i] and (cond is None or cond.matches(t))
+        ]
+        return indices or list(range(len(self._backgrounds)))
 
-    def set_active_index(self, index: int) -> None:
-        if 0 <= index < len(self._backgrounds):
-            self._prev_index = self._current_index
-            self._current_index = index
-            self._last_minute = datetime.now().minute
-            self._transition_elapsed = 0.0
-            name = getattr(
-                self._backgrounds[index],
-                "_effect_name",
-                type(self._backgrounds[index]).__name__,
-            )
-            logger.info("Background -> %s (forced)", name)
+    def _switch_to(self, index: int, reason: str = "") -> None:
+        if index == self._current_index:
+            return
+        self._prev_index = self._current_index
+        self._current_index = index
+        self._last_minute = datetime.now().minute
+        self._transition_elapsed = 0.0
+        suffix = f" ({reason})" if reason else ""
+        logger.info("Background -> %s%s", _name(self._backgrounds[index]), suffix)
 
-    def lock_effect(self, name: str) -> None:
-        for i, bg in enumerate(self._backgrounds):
-            if getattr(bg, "_effect_name", "") == name:
-                self._prev_index = self._current_index
-                self._current_index = i
-                self._last_minute = datetime.now().minute
-                self._transition_elapsed = 0.0
-                self._locked = True
-                logger.info("Effect locked: %s", name)
-                return
+    # -- runtime controls --------------------------------------------------
 
-    def unlock(self) -> None:
-        if self._locked:
-            self._locked = False
-            self._last_minute = datetime.now().minute
-            logger.info("Effect unlocked")
+    def effect_names(self) -> list[str]:
+        names = {bg.current_effect for bg in self._backgrounds if bg.current_effect}
+        return sorted(names)
 
-    def set_tag(self, tag: str) -> None:
-        self._tag_filter = tag
-        self._locked = False
-        active = self._active_indices()
-        if self._current_index not in active and active:
-            self._prev_index = self._current_index
-            self._current_index = active[0]
-            self._transition_elapsed = 0.0
-        logger.info("Tag filter: %s", tag or "(all)")
+    def effect_tags(self) -> set[str]:
+        tags: set[str] = set()
+        for bg in self._backgrounds:
+            tags |= bg.effect_tags()
+        return tags
+
+    @property
+    def current_effect(self) -> str | None:
+        if not self._backgrounds:
+            return None
+        return self._backgrounds[self._current_index].current_effect
+
+    @property
+    def locked_effect(self) -> str | None:
+        return self.current_effect if self._locked else None
+
+    @property
+    def locked(self) -> bool:
+        return self._locked
 
     @property
     def tag_filter(self) -> str:
         return self._tag_filter
 
-    @property
-    def locked(self) -> bool:
-        return self._locked
+    def set_effect(self, name: str | None) -> bool:
+        if name is None:
+            if self._locked:
+                self._locked = False
+                self._last_minute = datetime.now().minute
+                logger.info("Effect unlocked")
+            return True
+        for i, bg in enumerate(self._backgrounds):
+            if bg.current_effect == name:
+                self._switch_to(i, "locked")
+                self._locked = True
+                return True
+        return False
+
+    def lock_effect(self, name: str) -> bool:
+        return self.set_effect(name)
+
+    def unlock(self) -> None:
+        self.set_effect(None)
+
+    def set_tag(self, tag: str | None) -> bool:
+        if tag:
+            tag_ok = [tag in bg.effect_tags() for bg in self._backgrounds]
+            if not any(tag_ok):
+                return False
+        else:
+            tag_ok = [True] * len(self._backgrounds)
+        self._tag_filter = tag or ""
+        self._tag_ok = tag_ok
+        self._locked = False
+        active = self._active_indices()
+        if self._current_index not in active:
+            self._switch_to(active[0], "tag")
+        logger.info("Tag filter: %s", tag or "(all)")
+        return True
+
+    def set_palette(self, name: str | None) -> bool:
+        ok = False
+        for bg in self._backgrounds:
+            ok = bg.set_palette(name) or ok
+        return ok or name is None
+
+    def set_speed(self, speed: float) -> None:
+        for bg in self._backgrounds:
+            bg.set_speed(speed)
+
+    # -- frame -------------------------------------------------------------
 
     def update(self, dt: float) -> None:
         if not self._backgrounds:
@@ -105,37 +151,24 @@ class CompositeBackground(Background):
         if self._prev_index is not None:
             self._backgrounds[self._prev_index].update(dt)
 
-        active = self._active_indices()
-
-        if self._current_index not in active:
-            self._prev_index = self._current_index
-            self._current_index = active[0]
-            self._last_minute = datetime.now().minute
-            self._transition_elapsed = 0.0
-            bg = self._backgrounds[self._current_index]
-            name = getattr(bg, "_effect_name", type(bg).__name__)
-            logger.info("Background -> %s", name)
-
-        if self._locked:
-            self._backgrounds[self._current_index].update(dt)
-            return
-
-        now = datetime.now()
-        current_minute = now.minute
-
-        if self._last_minute is None:
-            self._last_minute = current_minute
-        elif current_minute != self._last_minute:
-            self._prev_index = self._current_index
-            pos = active.index(self._current_index)
-            self._current_index = active[(pos + 1) % len(active)]
-            self._last_minute = current_minute
-            self._transition_elapsed = 0.0
-            bg = self._backgrounds[self._current_index]
-            name = getattr(bg, "_effect_name", type(bg).__name__)
-            logger.info("Background -> %s", name)
+        if not self._locked:
+            active = self._active_indices()
+            current_minute = datetime.now().minute
+            if self._current_index not in active:
+                self._switch_to(active[0])
+            elif self._last_minute is None:
+                self._last_minute = current_minute
+            elif current_minute != self._last_minute:
+                pos = active.index(self._current_index)
+                self._switch_to(active[(pos + 1) % len(active)])
+                self._last_minute = current_minute
 
         self._backgrounds[self._current_index].update(dt)
+
+    def _get_fade_surfaces(self, size: tuple[int, int]) -> tuple[pygame.Surface, pygame.Surface]:
+        if self._fade_surfaces is None or self._fade_surfaces[0].get_size() != size:
+            self._fade_surfaces = (pygame.Surface(size), pygame.Surface(size))
+        return self._fade_surfaces
 
     def render(self, surface: pygame.Surface) -> None:
         if not self._backgrounds:
@@ -143,13 +176,14 @@ class CompositeBackground(Background):
 
         if self._prev_index is not None and self._transition_elapsed < self._transition_duration:
             alpha = min(self._transition_elapsed / self._transition_duration, 1.0)
+            prev_surface, curr_surface = self._get_fade_surfaces(surface.get_size())
 
-            prev_surface = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
+            prev_surface.fill((0, 0, 0))
             self._backgrounds[self._prev_index].render(prev_surface)
             prev_surface.set_alpha(int(255 * (1.0 - alpha)))
             surface.blit(prev_surface, (0, 0))
 
-            curr_surface = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
+            curr_surface.fill((0, 0, 0))
             self._backgrounds[self._current_index].render(curr_surface)
             curr_surface.set_alpha(int(255 * alpha))
             surface.blit(curr_surface, (0, 0))

@@ -116,8 +116,13 @@ You may also need to tweak these hardware-specific values (panel-dependent):
 sudo .venv/bin/python -m wideboy --backend hardware
 ```
 
-Run as root for GPIO timing. The library drops privileges after init
-(`no_drop_privs: true` in `settings.yml`).
+Run as root for GPIO timing. By default the process stays root after the matrix
+driver starts (`display.matrix.driver.no_drop_privs: true`). Set it to `false`
+to let the driver drop to the `daemon` user, which then needs read access to the
+project directory.
+
+To make the hardware backend the default instead of passing `--backend`, set
+`display.backend: hardware` in `settings.local.yml`.
 
 ### 9. Systemd service (auto-start on boot)
 

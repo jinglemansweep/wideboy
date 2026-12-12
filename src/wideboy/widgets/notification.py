@@ -17,7 +17,7 @@ _DEFAULTS = {
     "duration": 30.0,
     "scroll_speed": 60.0,
     "bar_height": 18,
-    "right_margin": 128,
+    "clock_margin": 128,  # space kept clear for the clock
     "fade_duration": 1.0,
     "separator": "    |    ",
 }
@@ -32,11 +32,13 @@ class NotificationOverlay(Widget):
         position: tuple[int, int] = (0, 0),
         z_order: int = 50,
         settings: dict[str, Any] | None = None,
+        clock_side: str = "right",
     ) -> None:
         super().__init__(position=position, z_order=z_order, settings=settings)
         self._state = state
         self._canvas_w = canvas_width
         self._canvas_h = canvas_height
+        self._clock_side = clock_side
         self._merged = {**_DEFAULTS, **(settings or {})}
         self._text_surface: pygame.Surface | None = None
         self._current_text: str | None = None
@@ -105,13 +107,15 @@ class NotificationOverlay(Widget):
         s = self._merged
         h = self._canvas_h
         bar_h = s["bar_height"]
-        bar_w = self._canvas_w - s["right_margin"]
+        margin = s["clock_margin"]
+        bar_w = self._canvas_w - margin
+        bar_x = margin if self._clock_side == "left" else 0
         bar_y = h - bar_h
 
         bar = pygame.Surface((bar_w, bar_h), pygame.SRCALPHA)
         bar.fill(tuple(s["color_bar"]))
         bar.set_alpha(self._fade_alpha)
-        surface.blit(bar, (0, bar_y))
+        surface.blit(bar, (bar_x, bar_y))
 
         text_surf = self._text_surface
         text_w = text_surf.get_width()
@@ -121,11 +125,11 @@ class NotificationOverlay(Widget):
         gap = 0
         step = text_w + gap
         offset = int(self._elapsed * scroll_speed) % step
-        x = bar_w - offset
+        x = bar_x + bar_w - offset
 
         text_surf.set_alpha(self._fade_alpha)
-        surface.set_clip(pygame.Rect(0, bar_y, bar_w, bar_h))
-        while x > -text_w:
+        surface.set_clip(pygame.Rect(bar_x, bar_y, bar_w, bar_h))
+        while x > bar_x - text_w:
             surface.blit(text_surf, (x, text_y))
             x -= step
         surface.set_clip(None)

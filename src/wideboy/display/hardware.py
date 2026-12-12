@@ -48,7 +48,7 @@ class HardwareDisplay(Display):
             options.panel_type = d.panel_type
         options.gpio_slowdown = d.slowdown_gpio
         options.daemon = int(d.daemon)
-        options.drop_privileges = 0
+        options.drop_privileges = 0 if d.no_drop_privs else 1
 
         self.matrix = RGBMatrix(options=options)
         self.buffer = self.matrix.CreateFrameCanvas()

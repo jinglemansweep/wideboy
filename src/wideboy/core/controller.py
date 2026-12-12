@@ -1,0 +1,285 @@
+"""Runtime display state and the single place it is changed.
+
+Everything Home Assistant can control over MQTT (power, brightness, scene,
+effect, tag, palette, speed) is a *control*. Startup values come from the
+``defaults:`` settings section; MQTT (including retained state restored on
+startup) changes them through :meth:`DisplayController.apply`. Every change
+happens on the main thread, between frames.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any
+
+from ..config import SPEED_MAX, SPEED_MIN, ControlsConfig, Settings
+from ..render.brightness import BrightnessManager
+from ..render.palette import Palette, load_palettes
+from .scene import SceneDef, list_scenes, load_scene, scene_path
+
+logger = logging.getLogger(__name__)
+
+# Order matters when several controls are applied together (e.g. restoring
+# retained state): a scene load rebuilds the background, so it goes first,
+# and a tag change unlocks the effect, so tag goes before effect.
+CONTROL_NAMES = (
+    "scene",
+    "tag",
+    "effect",
+    "palette",
+    "speed",
+    "power",
+    "brightness",
+    "fg_brightness",
+)
+
+AUTO = "auto"
+ALL = "all"
+
+
+class DisplayState:
+    """What the render loop draws. Owned and mutated by DisplayController."""
+
+    def __init__(self, brightness: BrightnessManager) -> None:
+        self.scene: SceneDef | None = None
+        self.background: Any = None
+        self.widgets: list = []
+        self.tile_grids: list = []
+        self.brightness = brightness
+        self.power: bool = True
+        self.notification: dict | None = None
+
+
+class DisplayController:
+    def __init__(self, settings: Settings, palettes: dict[str, Palette] | None = None) -> None:
+        self.settings = settings
+        self.palettes = palettes if palettes is not None else load_palettes(settings.paths.palettes)
+        self.controls: ControlsConfig = settings.defaults.model_copy()
+        self.state = DisplayState(
+            BrightnessManager(
+                background=self.controls.brightness / 100,
+                foreground=self.controls.fg_brightness / 100,
+            )
+        )
+        self.state.power = self.controls.power
+        self.entity_ids: list[str] = []
+        self.ha_service: Any = None
+
+        scene_name = self.controls.scene
+        if scene_name not in self.available_scenes():
+            raise ValueError(
+                f"defaults.scene {scene_name!r} not found in {settings.paths.scenes}/ "
+                f"(available: {', '.join(self.available_scenes()) or 'none'})"
+            )
+        self._load_scene(scene_name)
+        self._apply_background_controls()
+
+    # -- options -----------------------------------------------------------
+
+    def available_scenes(self) -> list[str]:
+        return list_scenes(self.settings.paths.scenes)
+
+    def available_effects(self) -> list[str]:
+        return [AUTO, *self.state.background.effect_names()]
+
+    def available_tags(self) -> list[str]:
+        return [ALL, *sorted(self.state.background.effect_tags())]
+
+    def available_palettes(self) -> list[str]:
+        return [AUTO, *sorted(self.palettes)]
+
+    @property
+    def active_effect(self) -> str:
+        return self.state.background.current_effect or ""
+
+    def snapshot(self) -> dict[str, Any]:
+        return self.controls.model_dump()
+
+    # -- scene -------------------------------------------------------------
+
+    def _load_scene(self, name: str) -> None:
+        """Build background and widgets for a scene. Raises if it is invalid."""
+        from ..widgets.notification import NotificationOverlay
+        from ..widgets.tile_grid import TileGridWidget
+        from .factory import build_background, build_widgets, collect_entity_ids
+
+        s = self.settings
+        w, h = s.display.canvas.width, s.display.canvas.height
+        scene = load_scene(scene_path(s.paths.scenes, name))
+        background = build_background(scene, palette_definitions=self.palettes)
+        widgets = build_widgets(
+            scene, canvas_width=w, canvas_height=h, clock_side=s.layout.clock_side
+        )
+        widgets.append(
+            NotificationOverlay(
+                self.state, canvas_width=w, canvas_height=h, clock_side=s.layout.clock_side
+            )
+        )
+
+        self.state.scene = scene
+        self.state.background = background
+        self.state.widgets = widgets
+        self.state.tile_grids = [wd for wd in widgets if isinstance(wd, TileGridWidget)]
+        self.entity_ids = collect_entity_ids(scene)
+        if self.ha_service is not None:
+            self.ha_service.set_entity_ids(self.entity_ids)
+        logger.info("Scene loaded: %s", name)
+
+    def _apply_background_controls(self) -> set[str]:
+        """Re-apply tag/effect/palette/speed to a freshly built background.
+
+        Values the new background doesn't accept fall back to all/auto, and
+        are returned as changed.
+        """
+        changed: set[str] = set()
+        c = self.controls
+        bg = self.state.background
+        if not bg.set_tag(None if c.tag == ALL else c.tag):
+            logger.warning("Tag %r not available in this scene; using all", c.tag)
+            c.tag = ALL
+            bg.set_tag(None)
+            changed.add("tag")
+        if not bg.set_effect(None if c.effect == AUTO else c.effect):
+            logger.warning("Effect %r not available in this scene; using auto", c.effect)
+            c.effect = AUTO
+            bg.set_effect(None)
+            changed.add("effect")
+        if c.palette != AUTO and c.palette not in self.palettes:
+            logger.warning("Palette %r not defined; using auto", c.palette)
+            c.palette = AUTO
+            changed.add("palette")
+        bg.set_palette(None if c.palette == AUTO else c.palette)
+        bg.set_speed(c.speed)
+        return changed
+
+    # -- controls ----------------------------------------------------------
+
+    def apply(self, name: str, value: Any) -> set[str]:
+        """Validate and apply one control.
+
+        Returns the names of the controls whose value changed, which can be
+        more than ``name`` (a tag change also resets the effect to auto).
+        Invalid values are logged and leave everything unchanged.
+        """
+        handler = getattr(self, f"_set_{name}", None)
+        if name not in CONTROL_NAMES or handler is None:
+            logger.warning("Unknown control: %s", name)
+            return set()
+        try:
+            return handler(value)
+        except (TypeError, ValueError) as exc:
+            logger.warning("Invalid value for %s: %r (%s)", name, value, exc)
+            return set()
+
+    def apply_many(self, values: dict[str, Any]) -> set[str]:
+        changed: set[str] = set()
+        for name in CONTROL_NAMES:
+            if name in values:
+                changed |= self.apply(name, values[name])
+        return changed
+
+    def _reject(self, name: str, value: Any, options: list[str]) -> set[str]:
+        logger.warning("Rejected %s=%r (options: %s)", name, value, ", ".join(options))
+        return set()
+
+    def _set_scene(self, value: Any) -> set[str]:
+        name = str(value)
+        if name == self.controls.scene:
+            return set()
+        if name not in self.available_scenes():
+            return self._reject("scene", name, self.available_scenes())
+        try:
+            self._load_scene(name)
+        except Exception:
+            logger.exception("Failed to load scene %r; keeping %r", name, self.controls.scene)
+            return set()
+        self.controls.scene = name
+        return {"scene"} | self._apply_background_controls()
+
+    def _set_tag(self, value: Any) -> set[str]:
+        tag = str(value)
+        if tag == self.controls.tag:
+            return set()
+        if not self.state.background.set_tag(None if tag == ALL else tag):
+            return self._reject("tag", tag, self.available_tags())
+        changed = {"tag"}
+        self.controls.tag = tag
+        # Choosing a tag resumes rotation within it.
+        if self.controls.effect != AUTO:
+            self.state.background.set_effect(None)
+            self.controls.effect = AUTO
+            changed.add("effect")
+        return changed
+
+    def _set_effect(self, value: Any) -> set[str]:
+        name = str(value)
+        if name == self.controls.effect:
+            return set()
+        if not self.state.background.set_effect(None if name == AUTO else name):
+            return self._reject("effect", name, self.available_effects())
+        self.controls.effect = name
+        return {"effect"}
+
+    def _set_palette(self, value: Any) -> set[str]:
+        name = str(value)
+        if name == self.controls.palette:
+            return set()
+        if name != AUTO and name not in self.palettes:
+            return self._reject("palette", name, self.available_palettes())
+        self.state.background.set_palette(None if name == AUTO else name)
+        self.controls.palette = name
+        return {"palette"}
+
+    def _set_speed(self, value: Any) -> set[str]:
+        speed = round(max(SPEED_MIN, min(SPEED_MAX, float(value))), 2)
+        if speed == self.controls.speed:
+            return set()
+        self.state.background.set_speed(speed)
+        self.controls.speed = speed
+        return {"speed"}
+
+    def _set_power(self, value: Any) -> set[str]:
+        if isinstance(value, str):
+            value = value.strip().upper() in ("ON", "TRUE", "1")
+        on = bool(value)
+        if on == self.controls.power:
+            return set()
+        self.controls.power = on
+        self.state.power = on
+        logger.info("Power %s", "on" if on else "off")
+        return {"power"}
+
+    @staticmethod
+    def _percent(value: Any) -> int:
+        return max(0, min(100, round(float(value))))
+
+    def _set_brightness(self, value: Any) -> set[str]:
+        pct = self._percent(value)
+        if pct == self.controls.brightness:
+            return set()
+        self.controls.brightness = pct
+        self.state.brightness.set_background(pct / 100)
+        return {"brightness"}
+
+    def _set_fg_brightness(self, value: Any) -> set[str]:
+        pct = self._percent(value)
+        if pct == self.controls.fg_brightness:
+            return set()
+        self.controls.fg_brightness = pct
+        self.state.brightness.set_foreground(pct / 100)
+        return {"fg_brightness"}
+
+    # -- notifications -----------------------------------------------------
+
+    def notify(self, text: str, duration: float | None = None) -> None:
+        if not text.strip():
+            return
+        duration = duration or self.settings.notification.duration
+        now = time.monotonic()
+        self.state.notification = {
+            "text": text,
+            "received_at": now,
+            "expire_time": now + duration,
+        }
+        logger.info("Notification: %s", text[:100])

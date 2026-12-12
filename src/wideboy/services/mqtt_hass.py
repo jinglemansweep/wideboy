@@ -1,478 +1,385 @@
+"""Home Assistant control over MQTT (discovery, commands, retained state).
+
+paho runs its network loop on its own thread. Its callbacks only enqueue
+messages; :meth:`MqttHassService.drain_commands` applies them on the main
+thread between frames, so the render loop never sees a half-applied change.
+
+On the first connection the service reads back its own retained ``state``
+topics and applies them before publishing anything, so whatever Home
+Assistant last set survives a restart. The ``defaults:`` settings only apply
+when nothing is retained.
+"""
+
 from __future__ import annotations
 
-import asyncio
+import contextlib
 import json
 import logging
-from pathlib import Path
+import queue
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Any
 
 import paho.mqtt.client as mqtt
 
-from ..config import MqttConfig, Settings
+from .. import __version__
+from ..config import SPEED_MAX, SPEED_MIN, MqttConfig
+from ..core.controller import DisplayController
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class EntitySpec:
+    component: str
+    object_id: str
+    name: str
+    discovery: dict[str, Any] = field(default_factory=dict)
+    options: Callable[[DisplayController], list[str]] | None = None
+    has_state: bool = True
+    has_command: bool = True
+
+
+ENTITIES: tuple[EntitySpec, ...] = (
+    EntitySpec(
+        "light",
+        "light",
+        "Display",
+        {"schema": "json", "brightness": True, "brightness_scale": 100},
+    ),
+    EntitySpec(
+        "number",
+        "fg_brightness",
+        "Foreground Brightness",
+        {
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "unit_of_measurement": "%",
+            "entity_category": "config",
+        },
+    ),
+    EntitySpec(
+        "number",
+        "speed",
+        "Speed",
+        {"min": SPEED_MIN, "max": SPEED_MAX, "step": 0.1, "entity_category": "config"},
+    ),
+    EntitySpec("select", "scene", "Scene", options=DisplayController.available_scenes),
+    EntitySpec("select", "effect", "Effect", options=DisplayController.available_effects),
+    EntitySpec("select", "tag", "Tag", options=DisplayController.available_tags),
+    EntitySpec("select", "palette", "Palette", options=DisplayController.available_palettes),
+    EntitySpec(
+        "sensor",
+        "active_effect",
+        "Active Effect",
+        {"entity_category": "diagnostic", "icon": "mdi:animation-play"},
+        has_command=False,
+    ),
+    EntitySpec("notify", "notify", "Notify", has_state=False),
+)
+
+_ENTITY_BY_ID = {e.object_id: e for e in ENTITIES}
+
+# Which entity publishes each control's state.
+CONTROL_ENTITY = {
+    "power": "light",
+    "brightness": "light",
+    "fg_brightness": "fg_brightness",
+    "speed": "speed",
+    "scene": "scene",
+    "effect": "effect",
+    "tag": "tag",
+    "palette": "palette",
+}
+
+# Entities from earlier versions whose retained topics are cleared.
+LEGACY_ENTITIES = (("number", "effect_speed"),)
+
+
 class MqttHassService:
-    def __init__(
-        self,
-        config: MqttConfig,
-        state: Any,
-        settings: Settings,
-    ) -> None:
+    RESTORE_WINDOW = 1.5  # seconds to collect retained state after connecting
+
+    def __init__(self, config: MqttConfig, controller: DisplayController) -> None:
         self._config = config
-        self._state = state
-        self._settings = settings
+        self._ctrl = controller
+        self._base = config.device_id
+        self._prefix = config.discovery_prefix
         self._client: mqtt.Client | None = None
-        self._base_topic = f"{config.device_id}"
-        self._discovery_prefix = config.discovery_prefix
+        self._queue: queue.SimpleQueue[tuple[str, str, str]] = queue.SimpleQueue()
 
-        self._current_state: dict[str, Any] = {
-            "state": "ON",
-            "brightness": 255,
-            "fg_brightness": int(state.brightness.foreground_level * 100),
-            "scene": Path(settings.scenes.file).stem,
-            "effect": self._get_current_effect(),
-            "effect_speed": 1.0,
-            "tag": self._get_current_tag(),
-            "palette": self._get_current_palette(),
-        }
+        self._online = False
+        self._restored = False
+        self._restore_deadline: float | None = None
+        self._restore_values: dict[str, Any] = {}
+        self._deferred: list[tuple[str, str]] = []
+        self._last_active_effect: str | None = None
 
-    def _get_current_effect(self) -> str:
-        bg = self._state.background
-        if hasattr(bg, "_effect_name"):
-            return bg._effect_name
-        if hasattr(bg, "_backgrounds"):
-            for child in bg._backgrounds:
-                if hasattr(child, "_effect_name"):
-                    return child._effect_name
-        return "plasma"
+    # -- topics ------------------------------------------------------------
 
-    def _get_current_tag(self) -> str:
-        bg = self._state.background
-        if hasattr(bg, "tag_filter"):
-            return bg.tag_filter or "all"
-        return "all"
+    def _topic(self, object_id: str, kind: str) -> str:
+        return f"{self._base}/{object_id}/{kind}"
 
-    def _get_current_palette(self) -> str:
-        bg = self._state.background
-        if hasattr(bg, "_resolver") and bg._resolver:
-            return bg._resolver.base_name
-        if hasattr(bg, "_backgrounds"):
-            from ..backgrounds.composite import CompositeBackground
+    @property
+    def _status_topic(self) -> str:
+        return f"{self._base}/status"
 
-            if isinstance(bg, CompositeBackground):
-                current = bg._backgrounds[bg._current_index]
-                if hasattr(current, "get_palette"):
-                    return current.get_palette()
-        return "neon"
+    def _discovery_topic(self, component: str, object_id: str) -> str:
+        return f"{self._prefix}/{component}/{self._config.device_id}/{object_id}/config"
 
-    def _get_available_effects(self) -> list[str]:
+    # -- connection (paho thread) ------------------------------------------
+
+    def start(self) -> None:
+        cfg = self._config
+        client = mqtt.Client(
+            callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
+            client_id=cfg.device_id,
+        )
+        if cfg.username:
+            client.username_pw_set(cfg.username, cfg.password)
+        client.will_set(self._status_topic, payload="offline", qos=1, retain=True)
+        client.reconnect_delay_set(min_delay=1, max_delay=60)
+        client.on_connect = self._on_connect
+        client.on_disconnect = self._on_disconnect
+        client.on_message = self._on_message
+        self._client = client
+        client.connect_async(cfg.host, cfg.port, keepalive=60)
+        client.loop_start()
+        logger.info("MQTT connecting to %s:%d", cfg.host, cfg.port)
+
+    def stop(self) -> None:
+        client = self._client
+        if client is None:
+            return
+        with contextlib.suppress(Exception):
+            info = client.publish(self._status_topic, "offline", qos=1, retain=True)
+            info.wait_for_publish(timeout=2)
+        client.disconnect()
+        client.loop_stop()
+        logger.info("MQTT disconnected")
+
+    def _on_connect(self, client, userdata, flags, reason_code, properties) -> None:
+        if reason_code.is_failure:
+            logger.error("MQTT connect failed: %s", reason_code)
+            return
+        logger.info("MQTT connected to %s:%d", self._config.host, self._config.port)
+        client.subscribe(self._topic("+", "set"))
+        if not self._restored:
+            client.subscribe(self._topic("+", "state"))
+        client.publish(self._status_topic, "online", qos=1, retain=True)
+        self._queue.put(("connected", "", ""))
+
+    def _on_disconnect(self, client, userdata, flags, reason_code, properties) -> None:
+        if reason_code.is_failure:
+            logger.warning("MQTT connection lost (%s); reconnecting", reason_code)
+        self._queue.put(("disconnected", "", ""))
+
+    def _on_message(self, client, userdata, msg) -> None:
+        prefix = f"{self._base}/"
+        if not msg.topic.startswith(prefix):
+            return
+        object_id, _, kind = msg.topic[len(prefix) :].partition("/")
+        if kind not in ("set", "state"):
+            return
+        payload = msg.payload.decode("utf-8", errors="replace")
+        logger.debug("MQTT recv: %s = %s", msg.topic, payload)
+        self._queue.put((kind, object_id, payload))
+
+    # -- main thread -------------------------------------------------------
+
+    def drain_commands(self) -> None:
+        """Apply queued MQTT messages. Call once per frame on the main thread."""
+        while True:
+            try:
+                kind, object_id, payload = self._queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                self._dispatch(kind, object_id, payload)
+            except Exception:
+                logger.exception("Error handling MQTT %s: %s = %s", kind, object_id, payload)
+
+        if (
+            not self._restored
+            and self._restore_deadline is not None
+            and time.monotonic() >= self._restore_deadline
+        ):
+            self._finish_restore()
+
+        if self._restored and self._online:
+            active = self._ctrl.active_effect
+            if active != self._last_active_effect:
+                self._publish_state("active_effect")
+
+    def _dispatch(self, kind: str, object_id: str, payload: str) -> None:
+        if kind == "connected":
+            self._online = True
+            if self._restored:
+                self._publish_discovery()
+                self._publish_all_states()
+            else:
+                self._restore_deadline = time.monotonic() + self.RESTORE_WINDOW
+        elif kind == "disconnected":
+            self._online = False
+        elif kind == "state":
+            if not self._restored:
+                self._collect_restore(object_id, payload)
+        elif kind == "set":
+            if self._restored:
+                self._handle_command(object_id, payload)
+            else:
+                self._deferred.append((object_id, payload))
+
+    # -- restore -----------------------------------------------------------
+
+    def _collect_restore(self, object_id: str, payload: str) -> None:
+        if not payload:
+            return
         try:
-            from ..backgrounds.procedural import EFFECTS
+            if object_id == "effect_speed":  # renamed to "speed"; "speed" wins
+                self._restore_values.setdefault("speed", float(payload))
+                return
+            values = self._decode(object_id, payload)
+        except ValueError:
+            logger.debug("Ignoring unparseable retained state %s = %s", object_id, payload)
+            return
+        # Earlier versions published light brightness on a 0-255 scale.
+        b = values.get("brightness")
+        if b is not None and b > 100:
+            values["brightness"] = round(b * 100 / 255)
+        self._restore_values.update(values)
 
-            return ["auto"] + sorted(EFFECTS.keys())
-        except ImportError:
-            return ["auto"]
+    def _finish_restore(self) -> None:
+        if self._client:
+            self._client.unsubscribe(self._topic("+", "state"))
+        values, self._restore_values = self._restore_values, {}
+        if values:
+            changed = self._ctrl.apply_many(values)
+            logger.info(
+                "Restored from retained MQTT state: %s",
+                ", ".join(f"{k}={getattr(self._ctrl.controls, k)}" for k in sorted(changed))
+                or "(matches defaults)",
+            )
+        self._restored = True
+        self._restore_deadline = None
+        self._clear_legacy()
+        self._publish_discovery()
+        self._publish_all_states()
+        deferred, self._deferred = self._deferred, []
+        for object_id, payload in deferred:
+            self._handle_command(object_id, payload)
 
-    def _get_available_tags(self) -> list[str]:
+    def _clear_legacy(self) -> None:
+        if not self._client:
+            return
+        for component, object_id in LEGACY_ENTITIES:
+            self._client.publish(self._discovery_topic(component, object_id), "", retain=True)
+            self._client.publish(self._topic(object_id, "state"), "", retain=True)
+
+    # -- commands ----------------------------------------------------------
+
+    @staticmethod
+    def _decode(object_id: str, payload: str) -> dict[str, Any]:
+        """Turn an entity payload into control values. Raises ValueError."""
+        if object_id == "light":
+            data = json.loads(payload)
+            if not isinstance(data, dict):
+                raise ValueError("light payload must be a JSON object")
+            out: dict[str, Any] = {}
+            if "state" in data:
+                out["power"] = str(data["state"]).upper() == "ON"
+            if "brightness" in data:
+                out["brightness"] = float(data["brightness"])
+            return out
+        if object_id in ("fg_brightness", "speed"):
+            return {object_id: float(payload)}
+        if object_id in ("scene", "effect", "tag", "palette"):
+            return {object_id: payload.strip()}
+        return {}
+
+    def _handle_command(self, object_id: str, payload: str) -> None:
+        spec = _ENTITY_BY_ID.get(object_id)
+        if spec is None or not spec.has_command:
+            logger.debug("Ignoring command for unknown entity: %s", object_id)
+            return
+        logger.info("MQTT command: %s = %s", object_id, payload[:100])
+        if object_id == "notify":
+            self._ctrl.notify(payload)
+            return
         try:
-            from ..backgrounds.procedural import get_all_tags
+            values = self._decode(object_id, payload)
+        except ValueError:
+            logger.warning("Invalid payload for %s: %s", object_id, payload)
+            values = {}
+        changed = self._ctrl.apply_many(values)
+        if "scene" in changed:
+            # Effect and tag options depend on the scene.
+            self._publish_discovery()
+        # Always echo the requested entity so HA resyncs after a rejection.
+        to_publish = {CONTROL_ENTITY[c] for c in changed} | {object_id}
+        for oid in to_publish:
+            self._publish_state(oid)
 
-            return ["all"] + get_all_tags()
-        except ImportError:
-            return ["all"]
+    # -- publishing --------------------------------------------------------
 
-    def _get_available_palettes(self) -> list[str]:
-        try:
-            from pathlib import Path
-
-            from ..render.palette import BUILTIN_PALETTES
-
-            names = set(BUILTIN_PALETTES.keys())
-            if Path("palettes.yml").exists():
-                from ..render.palette import load_palettes
-
-                names.update(load_palettes("palettes.yml").keys())
-            return sorted(names)
-        except ImportError:
-            return []
-
-    def _get_available_scenes(self) -> list[str]:
-        scenes_dir = Path("scenes")
-        if not scenes_dir.exists():
-            return []
-        return sorted(p.stem for p in scenes_dir.glob("*.yml"))
-
-    def _device_info(self) -> dict:
+    def _device_info(self) -> dict[str, Any]:
         return {
             "identifiers": [self._config.device_id],
             "name": self._config.device_name,
             "manufacturer": "wideboy",
             "model": "768x64 LED Matrix",
+            "sw_version": __version__,
         }
 
-    def _discovery_payload(self, component: str, object_id: str) -> dict:
-        base = {
-            "~": f"{self._base_topic}/{object_id}",
-            "unique_id": f"{self._config.device_id}_{object_id}",
-            "name": object_id.replace("_", " ").title(),
+    def _discovery_payload(self, spec: EntitySpec) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "name": spec.name,
+            "unique_id": f"{self._config.device_id}_{spec.object_id}",
             "device": self._device_info(),
-            "availability_topic": f"{self._base_topic}/status",
+            "origin": {"name": "wideboy", "sw_version": __version__},
+            "availability_topic": self._status_topic,
+            **spec.discovery,
         }
-
-        if component == "light":
-            base.update(
-                {
-                    "state_topic": "~/state",
-                    "command_topic": "~/set",
-                    "brightness": True,
-                    "brightness_scale": 255,
-                    "schema": "json",
-                    "state_value_template": "{{ value_json.state }}",
-                    "brightness_value_template": "{{ value_json.brightness }}",
-                }
-            )
-        elif component == "number":
-            base.update(
-                {
-                    "state_topic": "~/state",
-                    "command_topic": "~/set",
-                }
-            )
-            if object_id in ("fg_brightness",):
-                base.update({"min": 0, "max": 100, "step": 1, "unit_of_measurement": "%"})
-            elif object_id == "effect_speed":
-                base.update({"min": 0.1, "max": 5.0, "step": 0.1})
-        elif component == "select":
-            base.update(
-                {
-                    "state_topic": "~/state",
-                    "command_topic": "~/set",
-                }
-            )
-
-        elif component == "notify":
-            base.update(
-                {
-                    "command_topic": "~/set",
-                }
-            )
-
-        return base
+        if spec.has_state:
+            payload["state_topic"] = self._topic(spec.object_id, "state")
+        if spec.has_command:
+            payload["command_topic"] = self._topic(spec.object_id, "set")
+        if spec.options is not None:
+            payload["options"] = spec.options(self._ctrl)
+        return payload
 
     def _publish_discovery(self) -> None:
         if not self._client:
             return
+        for spec in ENTITIES:
+            topic = self._discovery_topic(spec.component, spec.object_id)
+            self._client.publish(topic, json.dumps(self._discovery_payload(spec)), retain=True)
+        logger.debug("Published discovery for %d entities", len(ENTITIES))
 
-        entities = [
-            ("light", "light"),
-            ("number", "fg_brightness"),
-            ("number", "effect_speed"),
-            ("select", "scene"),
-            ("select", "effect"),
-            ("select", "tag"),
-            ("select", "palette"),
-            ("notify", "notify"),
-        ]
-
-        for component, object_id in entities:
-            payload = self._discovery_payload(component, object_id)
-
-            if component == "select":
-                if object_id == "scene":
-                    payload["options"] = self._get_available_scenes()
-                elif object_id == "effect":
-                    payload["options"] = self._get_available_effects()
-                elif object_id == "tag":
-                    payload["options"] = self._get_available_tags()
-                elif object_id == "palette":
-                    payload["options"] = self._get_available_palettes()
-
-            topic = (
-                f"{self._discovery_prefix}/{component}/{self._config.device_id}/{object_id}/config"
-            )
-            self._client.publish(topic, json.dumps(payload), retain=True)
-            logger.debug("Published discovery: %s", topic)
+    def _encode_state(self, object_id: str) -> str | None:
+        c = self._ctrl.controls
+        if object_id == "light":
+            return json.dumps({"state": "ON" if c.power else "OFF", "brightness": c.brightness})
+        if object_id == "fg_brightness":
+            return str(c.fg_brightness)
+        if object_id == "speed":
+            return f"{c.speed:g}"
+        if object_id in ("scene", "effect", "tag", "palette"):
+            return str(getattr(c, object_id))
+        if object_id == "active_effect":
+            return self._ctrl.active_effect
+        return None
 
     def _publish_state(self, object_id: str) -> None:
-        if not self._client:
+        payload = self._encode_state(object_id)
+        if payload is None or not self._client:
             return
-
-        state_topic = f"{self._base_topic}/{object_id}/state"
-
-        if object_id == "light":
-            payload = json.dumps(
-                {
-                    "state": self._current_state["state"],
-                    "brightness": self._current_state["brightness"],
-                }
-            )
-        elif object_id == "fg_brightness":
-            payload = str(self._current_state["fg_brightness"])
-        elif object_id == "effect_speed":
-            payload = str(self._current_state["effect_speed"])
-        elif object_id == "scene":
-            payload = self._current_state["scene"]
-        elif object_id == "effect":
-            payload = self._current_state["effect"]
-        elif object_id == "tag":
-            payload = self._current_state["tag"]
-        elif object_id == "palette":
-            payload = self._current_state["palette"]
-        else:
-            return
-
-        self._client.publish(state_topic, payload, retain=True)
+        if object_id == "active_effect":
+            self._last_active_effect = payload
+        self._client.publish(self._topic(object_id, "state"), payload, retain=True)
 
     def _publish_all_states(self) -> None:
-        for object_id in (
-            "light",
-            "fg_brightness",
-            "effect_speed",
-            "scene",
-            "effect",
-            "tag",
-            "palette",
-        ):
-            self._publish_state(object_id)
-
-    async def connect(self) -> None:
-        cfg = self._config
-
-        self._client = mqtt.Client(
-            callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
-            client_id=cfg.device_id,
-        )
-
-        if cfg.username:
-            self._client.username_pw_set(cfg.username, cfg.password)
-
-        self._client.will_set(
-            f"{self._base_topic}/status",
-            payload="offline",
-            qos=1,
-            retain=True,
-        )
-
-        def on_connect(client, userdata, flags, reason_code, properties):
-            if reason_code == 0:
-                logger.info("MQTT connected to %s:%d", cfg.host, cfg.port)
-                client.subscribe(f"{self._base_topic}/+/set")
-                client.publish(
-                    f"{self._base_topic}/status",
-                    "online",
-                    qos=1,
-                    retain=True,
-                )
-                self._publish_discovery()
-                self._publish_all_states()
-            else:
-                logger.error("MQTT connect failed: %s", reason_code)
-
-        def on_message(client, userdata, msg):
-            topic = msg.topic
-            payload = msg.payload.decode("utf-8", errors="replace")
-            logger.debug("MQTT recv: %s = %s", topic, payload)
-            try:
-                self._handle_command(topic, payload)
-            except Exception:
-                logger.exception("Error handling MQTT command: %s = %s", topic, payload)
-
-        self._client.on_connect = on_connect
-        self._client.on_message = on_message
-
-        try:
-            self._client.connect(cfg.host, cfg.port, keepalive=60)
-            self._client.loop_start()
-        except Exception:
-            logger.exception("Failed to connect to MQTT broker")
-
-    async def disconnect(self) -> None:
-        if self._client:
-            self._client.publish(
-                f"{self._base_topic}/status",
-                "offline",
-                qos=1,
-                retain=True,
-            )
-            self._client.loop_stop()
-            self._client.disconnect()
-            logger.info("MQTT disconnected")
-
-    async def run(self) -> None:
-        while True:
-            await asyncio.sleep(3600)
-
-    async def drain_commands(self, state: Any) -> None:
-        pass
-
-    def _handle_command(self, topic: str, payload: str) -> None:
-        parts = topic.split("/")
-        if len(parts) < 3:
-            return
-
-        object_id = parts[-2]
-        action = parts[-1]
-        if action != "set":
-            return
-
-        logger.info("MQTT command: %s/%s = %s", object_id, action, payload)
-
-        if object_id == "light":
-            try:
-                data = json.loads(payload)
-            except json.JSONDecodeError:
-                logger.warning("Invalid JSON for light command: %s", payload)
-                return
-            logger.info("Light command received: %s", data)
-            new_state = data.get("state", self._current_state["state"])
-            self._current_state["state"] = new_state
-            self._state.master_on = new_state == "ON"
-
-            if "brightness" in data:
-                b = int(data["brightness"])
-                self._current_state["brightness"] = b
-                self._state.master_level = b / 255.0
-                self._state.brightness.set_background(self._state.master_level)
-                logger.info("Background brightness set to %.2f", self._state.master_level)
-
-            self._publish_state("light")
-
-        elif object_id == "fg_brightness":
-            try:
-                val = float(payload) / 100.0
-            except ValueError:
-                return
-            self._current_state["fg_brightness"] = int(float(payload))
-            self._state.brightness.set_foreground(val)
-            self._publish_state("fg_brightness")
-
-        elif object_id == "effect_speed":
-            try:
-                speed = float(payload)
-            except ValueError:
-                return
-            self._current_state["effect_speed"] = speed
-            self._set_effect_speed(speed)
-            self._publish_state("effect_speed")
-
-        elif object_id == "scene":
-            scene_file = f"scenes/{payload}.yml"
-            if not Path(scene_file).exists():
-                logger.warning("Scene not found: %s", scene_file)
-                return
-            self._current_state["scene"] = payload
-            self._reload_scene(scene_file)
-            self._publish_state("scene")
-
-        elif object_id == "effect":
-            self._current_state["effect"] = payload
-            self._set_effect(payload)
-            self._publish_state("effect")
-
-        elif object_id == "tag":
-            tag = payload if payload != "all" else ""
-            self._current_state["tag"] = payload
-            self._set_tag(tag)
-            self._publish_state("tag")
-
-        elif object_id == "palette":
-            self._current_state["palette"] = payload
-            self._set_palette(payload)
-            self._publish_state("palette")
-
-        elif object_id == "notify":
-            import time
-
-            duration = 30.0
-            now = time.monotonic()
-            self._state.notification = {
-                "text": payload,
-                "received_at": now,
-                "expire_time": now + duration,
-            }
-            logger.info("Notification received: %s", payload[:100])
-
-    def _set_effect(self, name: str) -> None:
-        bg = self._state.background
-        if hasattr(bg, "set_effect"):
-            bg.set_effect(name)
-            return
-        if hasattr(bg, "_backgrounds"):
-            from ..backgrounds.composite import CompositeBackground
-
-            if isinstance(bg, CompositeBackground):
-                if name == "auto":
-                    bg.unlock()
-                else:
-                    bg.lock_effect(name)
-
-    def _set_tag(self, tag: str) -> None:
-        bg = self._state.background
-        if hasattr(bg, "set_tag"):
-            bg.set_tag(tag)
-
-    def _set_palette(self, name: str) -> None:
-        bg = self._state.background
-        if hasattr(bg, "set_palette"):
-            bg.set_palette(name)
-            return
-        if hasattr(bg, "_backgrounds"):
-            from ..backgrounds.composite import CompositeBackground
-
-            if isinstance(bg, CompositeBackground):
-                current = bg._backgrounds[bg._current_index]
-                if hasattr(current, "set_palette"):
-                    current.set_palette(name)
-
-    def _set_effect_speed(self, speed: float) -> None:
-        bg = self._state.background
-        if hasattr(bg, "set_speed"):
-            bg.set_speed(speed)
-            return
-        if hasattr(bg, "_backgrounds"):
-            from ..backgrounds.composite import CompositeBackground
-
-            if isinstance(bg, CompositeBackground):
-                current = bg._backgrounds[bg._current_index]
-                if hasattr(current, "set_speed"):
-                    current.set_speed(speed)
-
-    def _reload_scene(self, scene_file: str) -> None:
-        try:
-            from ..core.factory import (
-                add_system_overlays,
-                apply_default_tag,
-                build_background,
-                build_widgets,
-            )
-            from ..core.scene import load_scene
-            from ..render.palette import load_palettes
-
-            scene = load_scene(scene_file)
-            palettes = load_palettes("palettes.yml")
-            background = build_background(scene, palette_definitions=palettes)
-            apply_default_tag(background, self._settings.general.default_tag)
-            widgets = build_widgets(
-                scene,
-                canvas_width=self._settings.display.canvas.width,
-                canvas_height=self._settings.display.canvas.height,
-            )
-
-            self._state.scene = scene
-            self._state.palettes = palettes
-            self._state.background = background
-            self._state.widgets = widgets
-            add_system_overlays(
-                self._state,
-                canvas_width=self._settings.display.canvas.width,
-                canvas_height=self._settings.display.canvas.height,
-            )
-            self._settings.scenes.file = scene_file
-            self._current_state["tag"] = self._get_current_tag()
-            self._publish_state("tag")
-
-            logger.info("Scene reloaded: %s", scene_file)
-        except Exception:
-            logger.exception("Failed to reload scene: %s", scene_file)
+        for spec in ENTITIES:
+            if spec.has_state:
+                self._publish_state(spec.object_id)
