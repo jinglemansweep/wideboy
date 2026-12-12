@@ -173,7 +173,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (35)
+#### Available effects (36)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -188,6 +188,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | crackers | energetic, festive | sunset |
 | equalizer | energetic, retro | neon |
 | fairylights | calm, festive | neon |
+| fireplace | calm, festive, nostalgic | sunset |
 | flappy | game, retro | neon |
 | gradient | abstract, calm | ocean |
 | life | abstract, calm, geometric, retro | neon |

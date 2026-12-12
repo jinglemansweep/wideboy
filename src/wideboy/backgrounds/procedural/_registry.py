@@ -20,6 +20,7 @@ from .conveyor import conveyor
 from .crackers import crackers
 from .equalizer import equalizer
 from .fairylights import fairylights
+from .fireplace import fireplace
 from .flappy import flappy
 from .gradient import gradient_scroll
 from .life import life
@@ -83,6 +84,7 @@ EFFECTS = {
     crackers.name: crackers,
     presents.name: presents,
     fairylights.name: fairylights,
+    fireplace.name: fireplace,
 }
 
 
