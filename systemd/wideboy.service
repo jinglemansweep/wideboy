@@ -4,6 +4,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+# Paths assume the install location from docs/install.md (/opt/wideboy).
+# Adjust ExecStart and WorkingDirectory if installed elsewhere.
 Type=simple
 ExecStart=/opt/wideboy/.venv/bin/python -m wideboy --backend hardware
 WorkingDirectory=/opt/wideboy
