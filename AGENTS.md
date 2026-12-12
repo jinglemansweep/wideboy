@@ -37,13 +37,14 @@ src/wideboy/
       <effect>.py          # One file per effect (plasma.py, tetris.py, etc.)
   widgets/
     base.py                # Widget ABC (extends Layer)
-    clock.py               # Digital clock widget
+    clock.py               # Flip clock (split cards, flip animation, date line)
     tile_grid.py           # Home Assistant entity tile grid (compact, animated groups)
     notification.py        # Scrolling notification overlay (MQTT notify)
   render/
     palette.py             # Palette model + PaletteClock for palette cycling
     text.py                # Bitmap font rendering
     icons.py               # Material Design Icons rendering
+    anim.py                # Easing helpers (tile grid animations)
     brightness.py          # Background/foreground brightness levels
     image.py               # Image loading and scaling
   services/

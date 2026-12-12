@@ -11,6 +11,7 @@ import pygame
 
 from ..core.anchor import resolve_position
 from ..core.layer import Layer
+from ..render.anim import approach, ease_out_cubic
 from ..render.icons import render_icon
 from ..render.text import render_text
 
@@ -32,7 +33,6 @@ PULSE_MIN = 0.65
 FLASH_SECONDS = 0.6
 FLASH_PEAK = 110
 VISIBILITY_RECHECK = 1.0
-SETTLE_EPS = 0.25
 
 TILE_GRID_DEFAULTS: dict[str, Any] = {
     "max_rows": 3,
@@ -98,18 +98,6 @@ def split_value_units(text: str) -> tuple[str, str]:
     if not m:
         return text, ""
     return m.group(1), m.group(2)
-
-
-def _ease_out_cubic(p: float) -> float:
-    return 1.0 - (1.0 - p) ** 3
-
-
-def _approach(current: float, target: float, dt: float, duration: float) -> float:
-    """Ease ``current`` towards ``target``, settling in roughly ``duration`` seconds."""
-    if duration <= 0:
-        return target
-    v = current + (target - current) * (1.0 - math.exp(-dt * 5.0 / duration))
-    return target if abs(target - v) < SETTLE_EPS else v
 
 
 class Tile:
@@ -242,7 +230,7 @@ class _TileAnim:
 
     @property
     def appear(self) -> float:
-        return _ease_out_cubic(self.progress)
+        return ease_out_cubic(self.progress)
 
     @property
     def present(self) -> bool:
@@ -440,7 +428,7 @@ class TileGridWidget(Layer):
                 if not a.placed:
                     a.row_y, a.placed = ty, True
                 elif a.row_y != ty:
-                    a.row_y = _approach(a.row_y, ty, dt, dur)
+                    a.row_y = approach(a.row_y, ty, dt, dur)
                     busy = True
 
             g.present = present
@@ -456,7 +444,7 @@ class TileGridWidget(Layer):
                     g.timer -= self.page_seconds
                     g.scroll_target += page_h
                 if g.scroll != g.scroll_target:
-                    g.scroll = _approach(g.scroll, g.scroll_target, dt, dur * 1.5)
+                    g.scroll = approach(g.scroll, g.scroll_target, dt, dur * 1.5)
                     busy = True
                 if g.scroll >= total and g.scroll_target >= total:
                     g.scroll -= total
@@ -464,7 +452,7 @@ class TileGridWidget(Layer):
 
             g.target_width = max((self._natural_width(t) for t in present), default=0)
             if g.width != g.target_width:
-                g.width = _approach(g.width, g.target_width, dt, dur)
+                g.width = approach(g.width, g.target_width, dt, dur)
                 busy = True
         return busy
 

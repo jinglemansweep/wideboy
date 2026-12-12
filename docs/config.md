@@ -273,18 +273,35 @@ Each widget has a `position: [x, y]` offset and an `anchor` the offset is measur
 
 #### Clock
 
+A flip clock: white Bebas Neue digits on dark split cards. When a digit changes, the old card's top half folds down over the new one, as on a mechanical flip clock. The colon breathes with the seconds, and the date (Montserrat ExtraBold, uppercase) sits underneath. Card width is worked out from `width`, so any `time_format` fits. Letters and digits get cards, `:` draws the colon and other characters leave a gap. All settings are optional:
+
 ```yaml
 widgets:
   - type: clock
     position: [2, 0]
     anchor: top-right
     settings:
-      time_format: "%H:%M"
-      date_format: "%a %d %b"
-      size_time: 20
-      size_date: 10
-      font_time: fonts/white-rabbit.ttf
-      font_date: fonts/white-rabbit.ttf
+      time_format: "%H:%M"           # e.g. "%-I:%M" for 12-hour
+      date_format: "%a %d %b"        # shown uppercase
+      show_date: true
+      font_time: fonts/bebas-neue.ttf
+      font_date: fonts/montserrat-extrabold.ttf
+      size_time: 52
+      size_date: 15
+      color_time: [240, 240, 240, 255]
+      color_card: [0, 0, 0, 255]
+      color_card_top: [10, 10, 10, 255]
+      color_split: [0, 0, 0, 255]
+      color_date: [255, 255, 255, 255]
+      color_outline: [0, 0, 0, 255]  # date outline
+      card_height: 46                # e.g. 60 with show_date: false
+      margin: 2                      # above the cards and below the date
+      card_gap: 2
+      separator_width: 10
+      radius: 3
+      animation_seconds: 0.6         # flip and date fade
+      width: 128
+      height: 64
 ```
 
 The clock's side of the display is set by `layout.clock_side` in settings (`right` by default). When it differs from the side the scene anchors the clock to, every widget's horizontal anchor is mirrored (`top-right` <-> `top-left`, keeping offsets). Center-anchored widgets, such as the default tile grid, stay centered:

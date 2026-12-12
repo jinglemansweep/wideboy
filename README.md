@@ -250,7 +250,7 @@ wideboy/
 ├── secrets.yml.example       # template for HA/MQTT credentials
 ├── scenes/                   # scene files (defaults.scene picks one)
 ├── palettes.yml              # colour palettes
-├── fonts/                    # white-rabbit, bitstream-vera, fontawesome-solid
+├── fonts/                    # bebas-neue, montserrat-extrabold (OFL), white-rabbit, bitstream-vera, fontawesome-solid
 ├── assets/backgrounds/       # user-provided slideshow images
 ├── systemd/                  # systemd service unit
 ├── scripts/                  # utility scripts (screenshot capture)
@@ -262,5 +262,5 @@ wideboy/
     ├── backgrounds/          # image, slideshow, gif, procedural (34 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
-    └── render/               # text, icons, palette, brightness
+    └── render/               # text, icons, palette, brightness, anim
 ```
