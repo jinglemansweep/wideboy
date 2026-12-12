@@ -173,7 +173,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (34)
+#### Available effects (35)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -187,6 +187,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | conveyor | linear, retro | neon |
 | crackers | energetic, festive | sunset |
 | equalizer | energetic, retro | neon |
+| fairylights | calm, festive | neon |
 | flappy | game, retro | neon |
 | gradient | abstract, calm | ocean |
 | life | abstract, calm, geometric, retro | neon |

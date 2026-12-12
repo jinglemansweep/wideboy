@@ -155,3 +155,24 @@ def periodic_noise(rng: np.random.RandomState, n: int, terms: list[tuple[int, fl
     for cycles, amp in terms:
         out += amp * np.sin(2 * math.pi * cycles * x / n + rng.uniform(0, math.tau))
     return out
+
+
+def glow_kernel(radius: int, color, falloff: float) -> np.ndarray:
+    """Pre-rendered (2r+1, 2r+1, 3) exponential glow stamp of the given colour."""
+    r = np.arange(-radius, radius + 1, dtype=np.float32)
+    d = np.sqrt(r[:, None] ** 2 + r[None, :] ** 2)
+    k = np.exp(-d / falloff) * (d <= radius)
+    return (k[..., None] * np.array(color, dtype=np.float32)).astype(np.float32)
+
+
+def add_kernel(frame: np.ndarray, kernel: np.ndarray, cx: int, cy: int, scale: float) -> None:
+    """Additively stamp a glow kernel centred on (cx, cy), clipped to the frame."""
+    h, w = frame.shape[:2]
+    r = kernel.shape[0] // 2
+    x0, y0 = cx - r, cy - r
+    x1, y1 = x0 + kernel.shape[1], y0 + kernel.shape[0]
+    fx0, fy0 = max(0, x0), max(0, y0)
+    fx1, fy1 = min(w, x1), min(h, y1)
+    if fx1 <= fx0 or fy1 <= fy0:
+        return
+    frame[fy0:fy1, fx0:fx1] += kernel[fy0 - y0 : fy1 - y0, fx0 - x0 : fx1 - x0] * scale

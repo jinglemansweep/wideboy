@@ -6,7 +6,15 @@ import numpy as np
 
 from ...render.palette import Palette
 from ._base import Effect
-from ._utils import blit_sprite, compile_sprite, draw_line, periodic_noise, ramp_lut
+from ._utils import (
+    add_kernel,
+    blit_sprite,
+    compile_sprite,
+    draw_line,
+    glow_kernel,
+    periodic_noise,
+    ramp_lut,
+)
 
 # ---------------------------------------------------------------------------
 # Sprites (char grids; "." is transparent). Everything flies to the right.
@@ -105,25 +113,6 @@ _SPARKLE_RAMP = np.array(
 )
 
 
-def _glow_kernel(radius: int, color: tuple[float, float, float], falloff: float) -> np.ndarray:
-    r = np.arange(-radius, radius + 1, dtype=np.float32)
-    d = np.sqrt(r[:, None] ** 2 + r[None, :] ** 2)
-    k = np.exp(-d / falloff) * (d <= radius)
-    return (k[..., None] * np.array(color, dtype=np.float32)).astype(np.float32)
-
-
-def _add_kernel(frame: np.ndarray, kernel: np.ndarray, cx: int, cy: int, scale: float) -> None:
-    h, w = frame.shape[:2]
-    r = kernel.shape[0] // 2
-    x0, y0 = cx - r, cy - r
-    x1, y1 = x0 + kernel.shape[1], y0 + kernel.shape[0]
-    fx0, fy0 = max(0, x0), max(0, y0)
-    fx1, fy1 = min(w, x1), min(h, y1)
-    if fx1 <= fx0 or fy1 <= fy0:
-        return
-    frame[fy0:fy1, fx0:fx1] += kernel[fy0 - y0 : fy1 - y0, fx0 - x0 : fx1 - x0] * scale
-
-
 class _SantaEffect(Effect):
     name = "santa"
     default_palette = "ocean"
@@ -186,9 +175,9 @@ class _SantaEffect(Effect):
         rudolph_colors = dict(_DEER_COLORS, N=(255, 40, 40))
         for colors in (_DEER_COLORS, rudolph_colors):
             self._deer.append([compile_sprite(_DEER_BODY + legs, colors) for legs in _DEER_LEGS])
-        self._nose_glow = _glow_kernel(6, (255, 50, 40), 2.2)
-        self._lamp_glow = _glow_kernel(9, (255, 190, 110), 3.0)
-        self._window_glow = _glow_kernel(7, (255, 190, 90), 2.5)
+        self._nose_glow = glow_kernel(6, (255, 50, 40), 2.2)
+        self._lamp_glow = glow_kernel(9, (255, 190, 110), 3.0)
+        self._window_glow = glow_kernel(7, (255, 190, 90), 2.5)
 
         # Falling snow, two depths
         n = self._N_FLAKES
@@ -738,7 +727,7 @@ class _SantaEffect(Effect):
         for lx, ly in self._lamps:
             sx = int(self._house_sx(lx))
             if -10 <= sx < w + 10:
-                _add_kernel(frame, self._lamp_glow, sx, ly, 0.55)
+                add_kernel(frame, self._lamp_glow, sx, ly, 0.55)
 
         # Windows
         warm = np.array([255, 196, 90], dtype=np.float32)
@@ -761,7 +750,7 @@ class _SantaEffect(Effect):
                     frame[wy : wy + 3, sx + ww // 2] *= 0.55
             if house["served"] and since < 1.2:
                 cx = int(self._house_sx(house["x0"] + house["w"] / 2))
-                _add_kernel(frame, self._window_glow, cx, self._GROUND - 8, 1.2 - since)
+                add_kernel(frame, self._window_glow, cx, self._GROUND - 8, 1.2 - since)
 
         # Christmas lights
         sx = ((self._lights_x - self._scroll + 120) % self._L - 120).astype(np.int32)
@@ -804,7 +793,7 @@ class _SantaEffect(Effect):
             blit_sprite(frame, spr, int(round(dx)), int(round(dy)))
             if rudolph:
                 pulse = 0.65 + 0.35 * math.sin(t * 5)
-                _add_kernel(
+                add_kernel(
                     frame,
                     self._nose_glow,
                     int(round(dx)) + _DEER_NOSE[0],

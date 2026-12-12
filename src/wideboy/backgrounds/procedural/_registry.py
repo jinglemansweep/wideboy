@@ -19,6 +19,7 @@ from .cityscape import cityscape
 from .conveyor import conveyor
 from .crackers import crackers
 from .equalizer import equalizer
+from .fairylights import fairylights
 from .flappy import flappy
 from .gradient import gradient_scroll
 from .life import life
@@ -81,6 +82,7 @@ EFFECTS = {
     snowflakes.name: snowflakes,
     crackers.name: crackers,
     presents.name: presents,
+    fairylights.name: fairylights,
 }
 
 

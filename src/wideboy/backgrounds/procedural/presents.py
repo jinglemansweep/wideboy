@@ -6,7 +6,7 @@ import numpy as np
 
 from ...render.palette import Palette
 from ._base import Effect
-from ._utils import ramp_lut
+from ._utils import add_kernel, glow_kernel, ramp_lut
 
 # Camera pitch: looking slightly down so the tops of the boxes show
 _PITCH = 0.5
@@ -51,25 +51,6 @@ def _rot(yaw: float, roll: float) -> np.ndarray:
 def _proj(p: np.ndarray) -> tuple[float, float]:
     """World (x right, y up, z to viewer) -> screen offset (x right, y down)."""
     return float(p[0]), float(-(p[1] * _COS_P - p[2] * _SIN_P))
-
-
-def _glow_kernel(radius: int, color, falloff: float) -> np.ndarray:
-    r = np.arange(-radius, radius + 1, dtype=np.float32)
-    d = np.sqrt(r[:, None] ** 2 + r[None, :] ** 2)
-    k = np.exp(-d / falloff) * (d <= radius)
-    return (k[..., None] * np.array(color, dtype=np.float32)).astype(np.float32)
-
-
-def _add_kernel(frame: np.ndarray, kernel: np.ndarray, cx: int, cy: int, scale: float) -> None:
-    h, w = frame.shape[:2]
-    r = kernel.shape[0] // 2
-    x0, y0 = cx - r, cy - r
-    x1, y1 = x0 + kernel.shape[1], y0 + kernel.shape[0]
-    fx0, fy0 = max(0, x0), max(0, y0)
-    fx1, fy1 = min(w, x1), min(h, y1)
-    if fx1 <= fx0 or fy1 <= fy0:
-        return
-    frame[fy0:fy1, fx0:fx1] += kernel[fy0 - y0 : fy1 - y0, fx0 - x0 : fx1 - x0] * scale
 
 
 def _render_box(g: dict, scale: float = 1.0):
@@ -225,7 +206,7 @@ class _PresentsEffect(Effect):
             np.array([p[1] for p in wire], dtype=np.int32),
             np.array([p[0] for p in wire], dtype=np.int32),
         )
-        self._glows = [_glow_kernel(7, c, 2.4) for c in _BULB_COLS]
+        self._glows = [glow_kernel(7, c, 2.4) for c in _BULB_COLS]
 
         # Floor glints
         self._glints = [
@@ -578,7 +559,7 @@ class _PresentsEffect(Effect):
         for i, (bx, by, ci, ph) in enumerate(self._bulbs):
             chase = 0.5 + 0.5 * math.sin(t * 1.6 - i * 0.55)
             b = 0.35 + 0.65 * chase * (0.85 + 0.15 * math.sin(t * 7.0 + ph))
-            _add_kernel(frame, self._glows[ci], bx, by + 1, 0.45 * b)
+            add_kernel(frame, self._glows[ci], bx, by + 1, 0.45 * b)
             if 0 <= by < h and 0 <= bx < w:
                 frame[by, bx] = self._bulb_tint[ci] * (0.5 + 0.5 * b) + 60 * b
                 if by + 1 < h:
