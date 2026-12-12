@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-38 procedural background effects with tag-based selection and auto-rotation.
+39 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -75,6 +75,12 @@ Scrolling conveyor belt. Tags: `linear`, `retro`. Palette: `neon`.
 ![crackers](docs/screenshots/crackers.png)
 
 Christmas crackers in shiny patterned foil are tugged in jerks until they snap, with a flash, sparks and confetti. The torn halves spin away and a little toy or gift pops out and tumbles off the screen. Two or three are on screen at once. Tags: `festive`, `energetic`. Palette: `sunset`.
+
+### Encounters
+
+![encounters](docs/screenshots/encounters.png)
+
+A vast mothership hovers over a landing site and trades a five-note tune with the light boards on the ground. The ship echoes each phrase in colour across the light pods on its rim, then speeds up into a jam of colour chasing around the rim that ends in a blinding flare. Tags: `calm`, `nostalgic`, `retro`. Palette: `neon`.
 
 ### Equalizer
 
@@ -246,7 +252,7 @@ Sine-wave interference patterns. Tags: `abstract`, `calm`. Palette: `forest`.
 
 ## Features
 
-- **38 procedural effects** with tag-based selection and auto-rotation
+- **39 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
 - **Live control** from HA: on/off, brightness, effect, palette, tag filter, speed, scene
@@ -283,7 +289,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (38 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (39 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim

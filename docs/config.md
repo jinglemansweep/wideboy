@@ -173,7 +173,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (38)
+#### Available effects (39)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -187,6 +187,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | cityscape | dark, energetic, nostalgic | neon |
 | conveyor | linear, retro | neon |
 | crackers | energetic, festive | sunset |
+| encounters | calm, nostalgic, retro | neon |
 | equalizer | energetic, retro | neon |
 | fairylights | calm, festive | neon |
 | fireplace | calm, festive, nostalgic | sunset |
