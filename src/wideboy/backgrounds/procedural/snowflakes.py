@@ -331,8 +331,10 @@ class _SnowflakesEffect(Effect):
         frame = self._bg + np.tensordot(stack, self._mix_cols, axes=(0, 0))
 
         # Background snow dust
-        dx = self._dx.astype(np.int32)
-        dy = self._dy.astype(np.int32)
+        # Wrap the integer indices: float32 `x % w` can round up to exactly w
+        # for tiny negative x, which would index one past the edge.
+        dx = self._dx.astype(np.int32) % w
+        dy = self._dy.astype(np.int32) % h
         tw = 50 + 40 * np.sin(self._time * 2.0 + self._dph)
         frame[dy, dx] += tw[:, None] * np.array([0.8, 0.9, 1.0], dtype=np.float32)
 

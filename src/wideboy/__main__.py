@@ -19,6 +19,8 @@ os.environ["SDL_VIDEO_CENTERED"] = "1"
 
 logger = logging.getLogger(__name__)
 
+_BG_ERROR_LOG_INTERVAL = 60.0  # seconds between logged background tracebacks
+
 
 def _setup_logging(level_name: str) -> None:
     level = getattr(logging, level_name.upper(), logging.INFO)
@@ -152,6 +154,7 @@ async def run_loop(
     fps = settings.general.fps
     frame_time = 1.0 / fps
     running = True
+    last_bg_error_log = -_BG_ERROR_LOG_INTERVAL
 
     while running and not stop_event.is_set():
         for event in pygame.event.get():
@@ -174,8 +177,18 @@ async def run_loop(
 
             state.brightness.update(frame_time)
 
-            state.background.update(frame_time)
-            state.background.render(screen)
+            # A buggy effect must not take down the whole display: drop the
+            # background for this frame and keep going. Throttle the log so a
+            # persistently failing effect doesn't flood the journal at full fps.
+            try:
+                state.background.update(frame_time)
+                state.background.render(screen)
+            except Exception:
+                screen.fill((0, 0, 0))
+                now = time.monotonic()
+                if now - last_bg_error_log >= _BG_ERROR_LOG_INTERVAL:
+                    last_bg_error_log = now
+                    logger.exception("Background render failed; skipping frame")
 
             bg_level = state.brightness.background_level
             if bg_level < 1.0:
