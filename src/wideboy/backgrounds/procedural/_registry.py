@@ -15,6 +15,7 @@ from .aurora import aurora
 from .boids import boids
 from .breakout import breakout
 from .bubbles import bubbles
+from .candles import candles
 from .cityscape import cityscape
 from .conveyor import conveyor
 from .crackers import crackers
@@ -87,6 +88,7 @@ EFFECTS = {
     fairylights.name: fairylights,
     fireplace.name: fireplace,
     snowballs.name: snowballs,
+    candles.name: candles,
 }
 
 

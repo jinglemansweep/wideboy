@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-37 procedural background effects with tag-based selection and auto-rotation.
+38 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -51,6 +51,12 @@ Paddle-and-ball brick breaker. Tags: `game`, `retro`, `energetic`. Palette: `neo
 ![bubbles](docs/screenshots/bubbles.png)
 
 Rising iridescent bubbles. Tags: `particle`, `calm`. Palette: `ocean`.
+
+### Candles
+
+![candles](docs/screenshots/candles.png)
+
+A row of pillar candles and tall tapers on a glossy table among pine sprigs, holly and baubles. Each flame is an anti-aliased teardrop (blue base, white-yellow core, orange tip) that flickers and sways, and the flames light the wall, table and wax around them. Draughts run along the row bending each flame in turn, sometimes blowing one out in a curl of smoke until it relights. Tags: `festive`, `calm`. Palette: `sunset`.
 
 ### Cityscape
 
@@ -240,7 +246,7 @@ Sine-wave interference patterns. Tags: `abstract`, `calm`. Palette: `forest`.
 
 ## Features
 
-- **37 procedural effects** with tag-based selection and auto-rotation
+- **38 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
 - **Live control** from HA: on/off, brightness, effect, palette, tag filter, speed, scene
@@ -277,7 +283,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (37 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (38 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim
