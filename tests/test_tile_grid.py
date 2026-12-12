@@ -9,6 +9,7 @@ from wideboy.widgets.tile_grid import (  # noqa: E402
     TILE_HEIGHT,
     Tile,
     TileGridWidget,
+    TileGroup,
     split_value_units,
 )
 
@@ -26,8 +27,8 @@ def _settle(grid, seconds=3.0, dt=1 / 30):
         grid.update(dt)
 
 
-def _grid(columns, **kw):
-    grid = TileGridWidget(columns=columns, **kw)
+def _grid(groups, **kw):
+    grid = TileGridWidget(groups=[TileGroup(tiles) for tiles in groups], **kw)
     grid.set_anchor("top-center", (0, 0), 768, 64)
     return grid
 
@@ -74,15 +75,57 @@ def test_recenters_when_width_changes():
     assert grid.position == ((768 - w2) // 2, 0)
 
 
+ROW_H = TILE_HEIGHT + 1
+
+
+def _rows(grid):
+    return sorted({grid._anims[t].y for g in grid._groups for t in g.present})
+
+
+def test_groups_share_a_row():
+    grid = _grid([[Tile("a", label="A"), Tile("b", label="B")], [Tile("c", label="C")]])
+    _settle(grid)
+    assert grid.content_size[1] == TILE_HEIGHT
+    assert _rows(grid) == [0.0]
+
+
+def test_group_moves_whole_to_next_row():
+    first = [Tile("a", label="Alpha"), Tile("b", label="Beta")]
+    second = [Tile("c", label="Gamma"), Tile("d", label="Delta")]
+    grid = _grid([first, second], max_width=120)
+    _settle(grid)
+    assert {grid._anims[t].y for t in first} == {0.0}
+    assert {grid._anims[t].y for t in second} == {float(ROW_H)}
+    assert grid.content_size[1] == 2 * TILE_HEIGHT + 1
+    assert grid.content_size[0] <= 120
+
+
+def test_oversized_group_wraps_its_own_tiles():
+    tiles = [Tile(f"s{i}", label=f"Tile {i}") for i in range(4)]
+    grid = _grid([tiles], max_width=100)
+    _settle(grid)
+    assert len(_rows(grid)) > 1
+    assert grid.content_size[0] <= 100
+    assert len(grid._groups[0].markers) == len(_rows(grid))
+
+
 def test_max_rows_caps_height_and_pages():
-    tiles = [Tile(f"s{i}", label=f"T{i}") for i in range(5)]
-    grid = _grid([tiles], max_rows=3, page_seconds=2.0, gap=1)
+    groups = [[Tile(f"s{i}", label=f"Tile {i}")] for i in range(5)]
+    grid = _grid(groups, max_rows=3, max_width=60, page_seconds=2.0, gap=1)
     _settle(grid, seconds=1.0)
+    assert grid._rows == 5
     assert grid.content_size[1] == 3 * TILE_HEIGHT + 2
-    group = grid._groups[0]
-    assert group.scroll_target == 0
+    assert grid._scroll_target == 0
     _settle(grid, seconds=1.5)
-    assert group.scroll_target == 3 * (TILE_HEIGHT + 1)
+    assert grid._scroll_target == 3 * ROW_H
+
+
+def test_hidden_group_has_no_marker():
+    grid = _grid([[Tile("b", label="Bin", visible_when="on")], [Tile("t", label="Temp")]])
+    grid.set_state({"b": {"state": "off"}})
+    _settle(grid)
+    assert grid._groups[0].markers == []
+    assert grid._groups[1].markers
 
 
 def test_settles_and_stops_redrawing():
@@ -99,7 +142,7 @@ def test_value_change_flashes_then_settles():
     grid = _grid([[Tile("b", label_template="{value}W")]])
     grid.set_state({"b": {"state": "420"}})
     _settle(grid)
-    tile = grid.columns[0][0]
+    tile = grid.groups[0].tiles[0]
     assert grid._anims[tile].flash == 0.0
     grid.set_state({"b": {"state": "500"}})
     grid.update(1 / 30)
@@ -181,7 +224,7 @@ def test_attribute_read_from_ha_attributes():
         {"input_datetime.flea": {"state": "x", "attributes": {"timestamp": float(_ts(2))}}}
     )
     _settle(grid)
-    assert grid._anims[grid.columns[0][0]].visible
+    assert grid._anims[grid.groups[0].tiles[0]].visible
     assert grid.content_size[0] > 0
 
 
@@ -191,3 +234,18 @@ def test_alert_below_separate_from_visibility():
     assert tile.is_visible("150") and not tile.is_alert("150")
     assert tile.is_visible("80") and tile.is_alert("80")
     assert not tile.is_alert("unavailable")
+
+
+def test_every_group_draws_its_marker():
+    groups = [
+        TileGroup([Tile("a", label="A")], color=(255, 0, 0, 255)),
+        TileGroup([Tile("b", label="B")], color=(0, 255, 0, 255)),
+    ]
+    grid = TileGridWidget(groups=groups)
+    _settle(grid)
+    surface = pygame.Surface(grid.content_size, pygame.SRCALPHA)
+    grid._render(surface)
+    for gi, color in ((0, (255, 0, 0)), (1, (0, 255, 0))):
+        m = grid._groups[gi].markers[0]
+        x = int(m.x) - grid._origin + 1
+        assert tuple(surface.get_at((x, TILE_HEIGHT // 2)))[:3] == color

@@ -36,11 +36,15 @@ VISIBILITY_RECHECK = 1.0
 
 TILE_GRID_DEFAULTS: dict[str, Any] = {
     "max_rows": 3,
+    "max_width": 512,
+    "marker_width": 3,
     "page_seconds": 6.0,
     "gap": 1,
     "radius": 3,
     "animation_seconds": 0.4,
 }
+
+DEFAULT_GROUP_COLOR = (100, 100, 100, 255)
 
 NOT_APPLICABLE = "N/A"
 _DEFAULT_TEMPLATE = "{value}"
@@ -214,17 +218,37 @@ class Tile:
             return str(raw_state)
 
 
-class _TileAnim:
-    """Animation state for one tile."""
+class TileGroup:
+    """A run of tiles laid out side by side, led by a coloured marker block."""
 
-    __slots__ = ("visible", "alert", "text", "progress", "row_y", "placed", "flash")
+    def __init__(self, tiles: list[Tile], color: tuple[int, ...] = DEFAULT_GROUP_COLOR) -> None:
+        self.tiles = tiles
+        self.color = tuple(color)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> TileGroup:
+        tiles = [Tile.from_dict(t) for t in d.get("tiles", [])]
+        return cls(tiles=tiles, color=tuple(d.get("color", DEFAULT_GROUP_COLOR)))
+
+
+class _TileAnim:
+    """Animation state for one tile.
+
+    ``span`` is the horizontal room the tile takes, including its trailing gap;
+    it eases between 0 and full width as the tile comes and goes so neighbours
+    glide open or closed.
+    """
+
+    __slots__ = ("visible", "alert", "text", "progress", "x", "y", "span", "placed", "flash")
 
     def __init__(self) -> None:
         self.visible = False
         self.alert = False
         self.text: str | None = None
         self.progress = 0.0  # 0 = hidden, 1 = fully shown (linear; eased on use)
-        self.row_y = 0.0
+        self.x = 0.0
+        self.y = 0.0
+        self.span = 0.0
         self.placed = False
         self.flash = 0.0
 
@@ -237,43 +261,62 @@ class _TileAnim:
         return self.visible or self.progress > 0.0
 
 
-class _GroupAnim:
-    """Animation state for one group (column) of tiles."""
+class _Marker:
+    """Animated position of a group's marker block (one per row the group spans)."""
 
-    __slots__ = ("present", "width", "target_width", "count", "scroll", "scroll_target", "timer")
+    __slots__ = ("x", "y", "span")
+
+    def __init__(self, x: float, y: float) -> None:
+        self.x = x
+        self.y = y
+        self.span = 0.0
+
+
+class _GroupAnim:
+    """Animation state for one group of tiles."""
+
+    __slots__ = ("present", "markers", "alpha")
 
     def __init__(self) -> None:
         self.present: list[Tile] = []
-        self.width = 0.0
-        self.target_width = 0
-        self.count = 0
-        self.scroll = 0.0
-        self.scroll_target = 0.0
-        self.timer = 0.0
+        self.markers: list[_Marker] = []
+        self.alpha = 0.0
+
+
+# (x, y, span) layout targets, x relative to the anchor point.
+_Target = tuple[float, float, float]
 
 
 class TileGridWidget(Layer):
     """Home Assistant entity tiles, laid out as compact, animated groups.
 
-    Groups with nothing to show collapse to zero width and the rest close up.
-    Each group is as wide as its widest visible tile. A group with more visible
-    tiles than ``max_rows`` pages through them on a vertical carousel.
+    Each group is a horizontal run of tiles led by a coloured marker block.
+    Groups fill rows left to right up to ``max_width``; a group that doesn't
+    fit on the current row moves whole to the next one (a group wider than
+    ``max_width`` on its own wraps onto continuation rows). Rows are aligned
+    to the widget's anchor. Groups with nothing to show collapse away. When
+    there are more rows than ``max_rows`` the rows page through on a vertical
+    carousel.
     """
 
     def __init__(
         self,
-        columns: list[list[Tile]],
+        groups: list[TileGroup],
         position: tuple[int, int] = (0, 0),
         z_order: int = 10,
         max_rows: int = TILE_GRID_DEFAULTS["max_rows"],
+        max_width: int = TILE_GRID_DEFAULTS["max_width"],
+        marker_width: int = TILE_GRID_DEFAULTS["marker_width"],
         page_seconds: float = TILE_GRID_DEFAULTS["page_seconds"],
         gap: int = TILE_GRID_DEFAULTS["gap"],
         radius: int = TILE_GRID_DEFAULTS["radius"],
         animation_seconds: float = TILE_GRID_DEFAULTS["animation_seconds"],
     ) -> None:
         super().__init__(position=position, z_order=z_order)
-        self.columns = columns
+        self.groups = groups
         self.max_rows = max(1, int(max_rows))
+        self.max_width = max(1, int(max_width))
+        self.marker_width = max(0, int(marker_width))
         self.page_seconds = max(0.5, float(page_seconds))
         self.gap = max(0, int(gap))
         self.radius = max(0, int(radius))
@@ -281,12 +324,17 @@ class TileGridWidget(Layer):
 
         self.ha_state: dict[str, dict[str, Any]] = {}
         self._anims: dict[Tile, _TileAnim] = {t: _TileAnim() for t in self.all_tiles}
-        self._groups = [_GroupAnim() for _ in columns]
+        self._groups = [_GroupAnim() for _ in groups]
         self._label_cache: dict[Tile, pygame.Surface] = {}
         self._chip_cache: dict[tuple[Tile, int], pygame.Surface] = {}
         self._needs_check = True
         self._since_check = 0.0
         self._time = 0.0
+        self._rows = 0
+        self._scroll = 0.0
+        self._scroll_target = 0.0
+        self._page_timer = 0.0
+        self._origin = 0  # anchor-relative x of the surface's left edge
         self._size = (0, 0)
         self._anchor: tuple[str, tuple[int, int], int, int] | None = None
 
@@ -294,7 +342,7 @@ class TileGridWidget(Layer):
 
     @property
     def all_tiles(self) -> list[Tile]:
-        return [t for col in self.columns for t in col]
+        return [t for g in self.groups for t in g.tiles]
 
     @property
     def row_height(self) -> int:
@@ -303,6 +351,25 @@ class TileGridWidget(Layer):
     @property
     def content_size(self) -> tuple[int, int]:
         return self._size
+
+    @property
+    def _align(self) -> str:
+        if self._anchor is None:
+            return "left"
+        horizontal = self._anchor[0].partition("-")[2]
+        return horizontal if horizontal in ("center", "right") else "left"
+
+    @property
+    def _visible_rows(self) -> int:
+        return min(self._rows, self.max_rows)
+
+    @property
+    def _paging(self) -> bool:
+        return self._rows > self.max_rows
+
+    @property
+    def _paged_height(self) -> int:
+        return math.ceil(self._rows / self.max_rows) * self.max_rows * self.row_height
 
     def _surface_size(self) -> tuple[int, int] | None:
         w, h = self._size
@@ -319,25 +386,91 @@ class TileGridWidget(Layer):
         if self._anchor is None:
             return
         anchor, offset, cw, ch = self._anchor
-        self.position = resolve_position(offset, anchor, cw, ch, *self._size)
+        # Layout x is relative to the anchor point (content width 0 resolves to it).
+        ax, _ = resolve_position(offset, anchor, cw, ch, 0, 0)
+        _, y = resolve_position(offset, anchor, cw, ch, *self._size)
+        self.position = (ax + self._origin, y)
 
-    def _group_height(self, group: _GroupAnim) -> int:
-        rows = min(len(group.present), self.max_rows)
-        return rows * self.row_height - self.gap if rows else 0
+    def _pack(self) -> tuple[dict[Tile, _Target], list[list[_Target]], int]:
+        """Target layout: tile targets, marker targets per group, and row count.
 
-    def _layout_size(self) -> tuple[int, int]:
-        x = 0.0
-        h = 0
-        first = True
-        for g in self._groups:
-            if g.width < 0.5:
+        Packs on target spans (not animated ones) so wrapping doesn't flicker
+        mid-animation. Tiles on their way out have zero span.
+        """
+        gap, limit = self.gap, self.max_width
+        rows: list[tuple[list[tuple[Any, float, float]], float]] = []
+        items: list[tuple[Any, float, float]] = []  # (key, x within row, span)
+        used = 0.0  # includes the trailing gap
+
+        def break_row() -> None:
+            nonlocal items, used
+            rows.append((items, used))
+            items, used = [], 0.0
+
+        for gi, g in enumerate(self._groups):
+            if not g.present:
                 continue
-            if not first:
-                x += self.gap
-            first = False
-            x += g.width
-            h = max(h, self._group_height(g))
-        return (int(math.ceil(x)), h)
+            spans = [
+                self._natural_width(t) + gap if self._anims[t].visible else 0.0 for t in g.present
+            ]
+            mspan = float(self.marker_width + gap) if any(spans) else 0.0
+            if used > 0 and used + mspan + sum(spans) - gap > limit:
+                break_row()
+            items.append((("m", gi), used, mspan))
+            used += mspan
+            row_start = used
+            for tile, span in zip(g.present, spans):
+                if span and used > row_start and used + span - gap > limit:
+                    break_row()  # group wider than a row: continue it below
+                    items.append((("m", gi), used, mspan))
+                    used += mspan
+                    row_start = used
+                items.append((tile, used, span))
+                used += span
+        if items:
+            break_row()
+
+        tiles: dict[Tile, _Target] = {}
+        markers: list[list[_Target]] = [[] for _ in self._groups]
+        align = self._align
+        for r, (row, used) in enumerate(rows):
+            width = max(0.0, used - gap)
+            if align == "center":
+                start = -float(math.ceil(width / 2))
+            elif align == "right":
+                start = -width
+            else:
+                start = 0.0
+            y = float(r * self.row_height)
+            for key, x, span in row:
+                target = (start + x, y, span)
+                if isinstance(key, Tile):
+                    tiles[key] = target
+                else:
+                    markers[key[1]].append(target)
+        return tiles, markers, len(rows)
+
+    def _extents(self) -> tuple[int, int]:
+        """Anchor-relative left and right edges of everything drawn."""
+        gap = self.gap
+        lo, hi = math.inf, -math.inf
+        for g in self._groups:
+            boxes = [(m.x, m.span) for m in g.markers]
+            boxes += [(self._anims[t].x, self._anims[t].span) for t in g.present]
+            for x, span in boxes:
+                if span - gap <= 0:
+                    continue
+                lo = min(lo, x)
+                hi = max(hi, x + span - gap)
+        if lo > hi:
+            return (0, 0)
+        return (math.floor(lo), math.ceil(hi))
+
+    def _layout_size(self) -> tuple[int, tuple[int, int]]:
+        lo, hi = self._extents()
+        rows = self._visible_rows
+        h = rows * self.row_height - self.gap if rows else 0
+        return lo, (hi - lo, h)
 
     # -- state -------------------------------------------------------------
 
@@ -388,9 +521,9 @@ class TileGridWidget(Layer):
 
         busy = self._step(dt)
 
-        size = self._layout_size()
-        if size != self._size:
-            self._size = size
+        origin, size = self._layout_size()
+        if size != self._size or origin != self._origin:
+            self._size, self._origin = size, origin
             self._reposition()
             busy = True
         if busy:
@@ -399,10 +532,9 @@ class TileGridWidget(Layer):
     def _step(self, dt: float) -> bool:
         busy = False
         dur = self.animation_seconds
-        row_h = self.row_height
-        for column, g in zip(self.columns, self._groups):
+        for group, g in zip(self.groups, self._groups):
             present: list[Tile] = []
-            for tile in column:
+            for tile in group.tiles:
                 a = self._anims[tile]
                 target = 1.0 if a.visible else 0.0
                 if a.progress != target:
@@ -421,39 +553,63 @@ class TileGridWidget(Layer):
                         busy = True  # pulsing
                 else:
                     a.placed = False
-
-            for i, tile in enumerate(present):
-                a = self._anims[tile]
-                ty = float(i * row_h)
-                if not a.placed:
-                    a.row_y, a.placed = ty, True
-                elif a.row_y != ty:
-                    a.row_y = approach(a.row_y, ty, dt, dur)
-                    busy = True
-
+                    a.span = 0.0
             g.present = present
-            n = len(present)
-            if n != g.count:
-                g.count = n
-                g.scroll = g.scroll_target = g.timer = 0.0
-            if n > self.max_rows:
-                page_h = self.max_rows * row_h
-                total = math.ceil(n / self.max_rows) * page_h
-                g.timer += dt
-                if g.timer >= self.page_seconds:
-                    g.timer -= self.page_seconds
-                    g.scroll_target += page_h
-                if g.scroll != g.scroll_target:
-                    g.scroll = approach(g.scroll, g.scroll_target, dt, dur * 1.5)
-                    busy = True
-                if g.scroll >= total and g.scroll_target >= total:
-                    g.scroll -= total
-                    g.scroll_target -= total
+            g.alpha = max((self._anims[t].appear for t in present), default=0.0)
 
-            g.target_width = max((self._natural_width(t) for t in present), default=0)
-            if g.width != g.target_width:
-                g.width = approach(g.width, g.target_width, dt, dur)
-                busy = True
+        tile_targets, marker_targets, rows = self._pack()
+
+        for tile, (tx, ty, tspan) in tile_targets.items():
+            a = self._anims[tile]
+            if not a.placed:
+                a.x, a.y, a.placed = tx, ty, True
+            busy |= self._glide(a, tx, ty, tspan, dt)
+
+        for g, targets in zip(self._groups, marker_targets):
+            del g.markers[len(targets) :]
+            for i, (tx, ty, tspan) in enumerate(targets):
+                if i == len(g.markers):
+                    g.markers.append(_Marker(tx, ty))
+                busy |= self._glide(g.markers[i], tx, ty, tspan, dt)
+
+        busy |= self._page(rows, dt)
+        return busy
+
+    def _glide(self, obj: _TileAnim | _Marker, x: float, y: float, span: float, dt: float) -> bool:
+        dur = self.animation_seconds
+        moved = False
+        if obj.x != x:
+            obj.x = approach(obj.x, x, dt, dur)
+            moved = True
+        if obj.y != y:
+            obj.y = approach(obj.y, y, dt, dur)
+            moved = True
+        if obj.span != span:
+            obj.span = approach(obj.span, span, dt, dur)
+            moved = True
+        return moved
+
+    def _page(self, rows: int, dt: float) -> bool:
+        if rows != self._rows:
+            self._rows = rows
+            self._scroll = self._scroll_target = self._page_timer = 0.0
+        if not self._paging:
+            return False
+        busy = False
+        page_h = self.max_rows * self.row_height
+        total = self._paged_height
+        self._page_timer += dt
+        if self._page_timer >= self.page_seconds:
+            self._page_timer -= self.page_seconds
+            self._scroll_target += page_h
+        if self._scroll != self._scroll_target:
+            self._scroll = approach(
+                self._scroll, self._scroll_target, dt, self.animation_seconds * 1.5
+            )
+            busy = True
+        if self._scroll >= total and self._scroll_target >= total:
+            self._scroll -= total
+            self._scroll_target -= total
         return busy
 
     # -- rendering ---------------------------------------------------------
@@ -545,45 +701,58 @@ class TileGridWidget(Layer):
         pygame.draw.rect(overlay, (v, v, v), overlay.get_rect(), border_radius=self.radius)
         surface.blit(overlay, (x, y), special_flags=pygame.BLEND_RGB_ADD)
 
-    def _render(self, surface: pygame.Surface) -> None:
-        row_h = self.row_height
-        pulse = self._pulse()
-        x = 0.0
-        first = True
-        for g in self._groups:
-            if g.width < 0.5:
-                continue
-            if not first:
-                x += self.gap
-            first = False
-            if not g.present:  # emptied group still shrinking out of the way
-                x += g.width
-                continue
-            gx = int(round(x))
-            gh = self._group_height(g)
-            chip_w = g.target_width or int(round(g.width))
-            surface.set_clip(pygame.Rect(gx, 0, int(round(g.width)), gh))
+    def _screen_ys(self, y: float) -> tuple[float, ...]:
+        """Where a row at layout ``y`` lands on the carousel (twice near the wrap)."""
+        if not self._paging:
+            return (y,)
+        total = self._paged_height
+        base = (y - self._scroll) % total
+        return (base, base - total)
 
-            paging = len(g.present) > self.max_rows
-            total = math.ceil(len(g.present) / self.max_rows) * self.max_rows * row_h
+    def _render(self, surface: pygame.Surface) -> None:
+        gap = self.gap
+        pulse = self._pulse()
+        view = surface.get_rect()
+        for group, g in zip(self.groups, self._groups):
+            if not g.present:
+                continue
+            surface.set_clip(None)  # tiles below clip to their slot
+            mdy = -(1.0 - g.alpha) * SLIDE_PX
+            for m in g.markers:
+                w = min(self.marker_width, int(round(m.span - gap)))
+                if w < 1:
+                    continue
+                block = pygame.Surface((w, TILE_HEIGHT), pygame.SRCALPHA)
+                pygame.draw.rect(
+                    block,
+                    pygame.Color(*group.color),
+                    block.get_rect(),
+                    border_radius=min(1, w // 2),
+                )
+                block.set_alpha(int(255 * g.alpha))
+                px = int(round(m.x)) - self._origin
+                for yy in self._screen_ys(m.y):
+                    py = int(round(yy + mdy))
+                    if py < view.height and py + TILE_HEIGHT > 0:
+                        surface.blit(block, (px, py))
+
             for tile in g.present:
                 a = self._anims[tile]
+                slot = int(round(a.span - gap))
+                if slot < 1:
+                    continue
                 appear = a.appear
                 alpha = appear * (pulse if a.alert else 1.0)
                 dy = -(1.0 - appear) * SLIDE_PX
-                if paging:
-                    base = (a.row_y - g.scroll) % total
-                    ys = (base, base - total)
-                else:
-                    ys = (a.row_y,)
-                chip = self._get_chip(tile, chip_w)
+                chip = self._get_chip(tile, self._natural_width(tile))
                 chip.set_alpha(int(255 * alpha))
-                for yy in ys:
+                px = int(round(a.x)) - self._origin
+                for yy in self._screen_ys(a.y):
                     py = int(round(yy + dy))
-                    if py >= gh or py + TILE_HEIGHT <= 0:
+                    if py >= view.height or py + TILE_HEIGHT <= 0:
                         continue
-                    surface.blit(chip, (gx, py))
+                    surface.set_clip(pygame.Rect(px, py, slot, TILE_HEIGHT).clip(view))
+                    surface.blit(chip, (px, py))
                     if a.flash > 0.0:
-                        self._draw_flash(surface, gx, py, chip_w, a.flash * appear)
-            x += g.width
+                        self._draw_flash(surface, px, py, slot, a.flash * appear)
         surface.set_clip(None)

@@ -320,27 +320,41 @@ widgets:
     position: [0, 0]
     anchor: top-center
     settings:
-      columns:
-        - - entity_id: sensor.temperature
-            icon: 0xF015          # FontAwesome codepoint
-            visible_when: defined
-            label_template: "{value}°"
-          - entity_id: binary_sensor.door
-            icon: 0xF52A
-            label: "Front"
-            visible_when: "on"
-            color_bg: [64, 0, 0, 255]
-            color_icon_bg: [255, 0, 0, 255]
+      max_width: 512
+      groups:
+        - color: [255, 160, 0, 255]   # marker block in front of the group
+          tiles:
+            - entity_id: sensor.temperature
+              icon: 0xF015          # FontAwesome codepoint
+              visible_when: defined
+              label_template: "{value}°"
+        - color: [255, 0, 0, 255]
+          tiles:
+            - entity_id: binary_sensor.door
+              icon: 0xF52A
+              label: "Front"
+              visible_when: "on"
+              color_bg: [64, 0, 0, 255]
+              color_icon_bg: [255, 0, 0, 255]
 ```
 
-Groups (the inner lists under `columns`) are laid out left to right. A group with no visible tiles collapses to zero width, and the remaining groups close up and stay on the widget's anchor (re-centred for `-center` anchors). Each group is as wide as its widest visible tile. Tiles fade and slide in and out, the other tiles glide into place, a tile flashes briefly when its displayed value changes, and a tile in its alert state pulses.
+Each group lays its visible tiles out side by side, led by a small block in the group's colour. Groups fill a row left to right, up to `max_width`. A group that doesn't fit in what's left of a row moves whole to the next row, so a group is never split across rows unless it's wider than `max_width` on its own (it then wraps, repeating its marker on each row). Rows are aligned to the widget's anchor: centred for `-center` anchors, otherwise flush to the anchored side. A group with no visible tiles collapses, and the rest close up. Tiles fade and slide in and out, the other tiles glide into place, a tile flashes briefly when its displayed value changes, and a tile in its alert state pulses.
 
-Grid settings (alongside `columns`):
+Group fields:
+
+| Field | Description |
+|-------|-------------|
+| `tiles` | The group's tiles (see tile fields below) |
+| `color` | Colour of the marker block in front of the group (default `[100, 100, 100, 255]`) |
+
+Grid settings (alongside `groups`):
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `max_rows` | `3` | Most tiles shown per group at once. Extra tiles page through on a vertical carousel |
-| `page_seconds` | `6.0` | Seconds between carousel pages |
+| `max_rows` | `3` | Most rows shown at once. Extra rows page through on a vertical carousel |
+| `max_width` | `512` | Width in pixels at which rows wrap. 512 keeps a centred grid clear of the 128px clock |
+| `marker_width` | `3` | Width of the coloured block in front of each group |
+| `page_seconds` | `6.0` | Seconds between carousel pages of rows |
 | `gap` | `1` | Pixels between tiles and between groups |
 | `radius` | `3` | Corner radius of each tile |
 | `animation_seconds` | `0.4` | Duration of the enter/exit and reflow animations |

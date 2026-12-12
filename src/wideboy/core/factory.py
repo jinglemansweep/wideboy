@@ -11,7 +11,7 @@ from ..core.anchor import resolve_position
 from ..core.scene import SceneDef
 from ..render.palette import Palette, PaletteClock, PaletteResolver
 from ..widgets.clock import ClockWidget
-from ..widgets.tile_grid import TILE_GRID_DEFAULTS, Tile, TileGridWidget
+from ..widgets.tile_grid import TILE_GRID_DEFAULTS, TileGridWidget, TileGroup
 
 logger = logging.getLogger(__name__)
 
@@ -32,12 +32,9 @@ def _get_background_types() -> dict[str, type[Background]]:
 
 
 def _build_tile_grid(position, settings: dict) -> TileGridWidget:
-    raw_columns = settings.get("columns", [])
-    columns = []
-    for col_tiles in raw_columns:
-        columns.append([Tile.from_dict(t) for t in col_tiles])
+    groups = [TileGroup.from_dict(g) for g in settings.get("groups", [])]
     options = {k: settings[k] for k in TILE_GRID_DEFAULTS if k in settings}
-    return TileGridWidget(columns=columns, position=position, **options)
+    return TileGridWidget(groups=groups, position=position, **options)
 
 
 def build_background(
@@ -155,8 +152,8 @@ def collect_entity_ids(scene: SceneDef) -> list[str]:
     ids: list[str] = list(scene.homeassistant_entities)
     for wdef in scene.widgets:
         if wdef.type == "tile_grid":
-            for col_tiles in wdef.settings.get("columns", []):
-                for t in col_tiles:
+            for group in wdef.settings.get("groups", []):
+                for t in group.get("tiles", []):
                     eid = t.get("entity_id")
                     if eid and eid not in ids:
                         ids.append(eid)

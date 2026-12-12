@@ -38,7 +38,7 @@ src/wideboy/
   widgets/
     base.py                # Widget ABC (extends Layer)
     clock.py               # Flip clock (split cards, flip animation, date line)
-    tile_grid.py           # Home Assistant entity tile grid (compact, animated groups)
+    tile_grid.py           # Home Assistant entity tile grid (horizontal groups, wrapping rows)
     notification.py        # Scrolling notification overlay (MQTT notify)
   render/
     palette.py             # Palette model + PaletteClock for palette cycling

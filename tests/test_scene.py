@@ -264,7 +264,12 @@ def _layout_scene():
                 type="tile_grid",
                 position=(128, 0),
                 anchor="top-right",
-                settings={"columns": [[{"entity_id": "sensor.a"}], [{"entity_id": "sensor.b"}]]},
+                settings={
+                    "groups": [
+                        {"tiles": [{"entity_id": "sensor.a"}]},
+                        {"tiles": [{"entity_id": "sensor.b"}]},
+                    ]
+                },
             ),
         ]
     )
@@ -314,7 +319,12 @@ def _centered_grid_scene():
                 type="tile_grid",
                 position=(0, 0),
                 anchor="top-center",
-                settings={"columns": [[{"entity_id": "sensor.a"}], [{"entity_id": "sensor.b"}]]},
+                settings={
+                    "groups": [
+                        {"tiles": [{"entity_id": "sensor.a"}]},
+                        {"tiles": [{"entity_id": "sensor.b"}]},
+                    ]
+                },
             ),
         ]
     )
