@@ -173,7 +173,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (33)
+#### Available effects (34)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -196,6 +196,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | outrun | energetic, game, nostalgic, retro | sunset |
 | plasma | abstract, calm | neon |
 | polyhedrons | dark, geometric, particle | neon |
+| presents | calm, festive | ocean |
 | primes | calm, dark, geometric | neon |
 | rings | calm, geometric | sunset |
 | santa | calm, festive, nostalgic | ocean |

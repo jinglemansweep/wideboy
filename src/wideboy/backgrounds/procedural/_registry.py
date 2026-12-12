@@ -28,6 +28,7 @@ from .matrix_rain import matrix_rain
 from .outrun import outrun
 from .plasma import plasma
 from .polyhedrons import polyhedrons
+from .presents import presents
 from .primes import primes
 from .rings import rings
 from .santa import santa
@@ -79,6 +80,7 @@ EFFECTS = {
     santa.name: santa,
     snowflakes.name: snowflakes,
     crackers.name: crackers,
+    presents.name: presents,
 }
 
 

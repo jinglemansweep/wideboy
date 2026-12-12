@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-33 procedural background effects with tag-based selection and auto-rotation.
+34 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -130,6 +130,12 @@ Classic plasma colour cycling. Tags: `abstract`, `calm`. Palette: `neon`.
 
 Random 3D wireframe polyhedra drifting and rotating with depth shading and fade-in/out lifecycle. Tags: `geometric`, `particle`, `dark`. Palette: `neon`.
 
+### Presents
+
+![presents](docs/screenshots/presents.png)
+
+Wrapped Christmas presents, rendered as shaded 3D boxes with patterned paper, ribbons and bows, tumble down beneath swags of twinkling fairy lights. They bounce and squash on landing with a puff of snow, then stack into a pile along the floor. Older presents pop away in a burst of sparkles so the pile keeps changing. Tags: `festive`, `calm`. Palette: `ocean`.
+
 ### Primes
 
 ![primes](docs/screenshots/primes.png)
@@ -216,7 +222,7 @@ Sine-wave interference patterns. Tags: `abstract`, `calm`. Palette: `forest`.
 
 ## Features
 
-- **33 procedural effects** with tag-based selection and auto-rotation
+- **34 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
 - **Live control** from HA: on/off, brightness, effect, palette, tag filter, speed, scene
@@ -253,7 +259,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (33 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (34 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness
