@@ -65,6 +65,7 @@ secrets.yml                # Credentials (gitignored)
 palettes.yml               # Palette definitions
 deploy.sh                  # rsync to Pi (excludes secrets, local settings, caches)
 scripts/                   # Dev scripts (e.g. capture_effects.py for screenshots)
+.claude/skills/            # Repo-scoped agent skills (wideboy-effect: add/modify effects)
 ```
 
 ## Config
@@ -89,6 +90,8 @@ Everything HA controls over MQTT is a *control* (`CONTROL_NAMES` in `core/contro
 The top-level `effect_tags` setting (`dict[str, list[str]]`) adds user-defined tags to effects. These merge with built-in tags at startup via `set_extra_tags()` in `_registry.py`. Merged tags flow through `get_effect_tags()`, `get_effects_by_tags()`, `get_effect_metadata()`, `get_all_tags()`, and `CompositeBackground` tag filtering. See `docs/config.md` for usage.
 
 ## Adding a Procedural Effect
+
+For the full workflow (house anatomy, palette/perf/robustness rules, benchmarking and docs-sync tooling) use the `wideboy-effect` skill in `.claude/skills/wideboy-effect/`. The basic steps:
 
 1. Create `src/wideboy/backgrounds/procedural/<name>.py`
 2. Subclass `Effect` from `._base`. Set `name`, `default_palette`, and `tags`.

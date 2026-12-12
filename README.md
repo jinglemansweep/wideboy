@@ -154,18 +154,6 @@ Santa's sleigh and reindeer (Rudolph's nose glowing) fly over a snowy village at
 
 CRT-style scanline sweep. Tags: `retro`, `dark`. Palette: `neon`.
 
-### Solar System
-
-![solar](docs/screenshots/solar.png)
-
-Sun and 8 planets orbiting with realistic colors, periods, and adaptive-tilt perspective. Tags: `nature`, `calm`, `dark`. Palette: `mono`.
-
-### Strobe
-
-![strobe](docs/screenshots/strobe.png)
-
-Four rows of dots scrolling at different speeds and directions, evoking Technics SL-1210 turntable strobe markings. Tags: `retro`, `geometric`, `linear`. Palette: `mono`.
-
 ### Slosh
 
 ![slosh](docs/screenshots/slosh.png)
@@ -184,11 +172,23 @@ Falling snowflake particles. Tags: `particle`, `calm`. Palette: `mono`.
 
 Large, randomly generated six-fold snowflakes (branches, plates, rings and tip ornaments) drift, spin and tumble down at three depths with an icy glow and glinting tips. Tags: `festive`, `calm`, `nature`. Palette: `ocean`.
 
+### Solar System
+
+![solar](docs/screenshots/solar.png)
+
+Sun and 8 planets orbiting with realistic colors, periods, and adaptive-tilt perspective. Tags: `nature`, `calm`, `dark`. Palette: `mono`.
+
 ### Starfield
 
 ![starfield](docs/screenshots/starfield.png)
 
 3D star warp fly-through. Tags: `particle`, `calm`, `dark`. Palette: `mono`.
+
+### Strobe
+
+![strobe](docs/screenshots/strobe.png)
+
+Four rows of dots scrolling at different speeds and directions, evoking Technics SL-1210 turntable strobe markings. Tags: `retro`, `geometric`, `linear`. Palette: `mono`.
 
 ### Tetris
 

@@ -200,10 +200,10 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | rings | calm, geometric | sunset |
 | santa | calm, festive, nostalgic | ocean |
 | scanlines | dark, retro | neon |
-| solar | calm, dark, nature | mono |
 | slosh | calm, liquid | ocean |
 | snow | calm, particle | mono |
 | snowflakes | calm, festive, nature | ocean |
+| solar | calm, dark, nature | mono |
 | starfield | calm, dark, particle | mono |
 | strobe | geometric, linear, retro | mono |
 | tetris | game, retro | neon |
