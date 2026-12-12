@@ -82,9 +82,10 @@ class _EncountersEffect(Effect):
         u = np.clip(1 - ((xs - cx) / a) ** 2, 0.0, 1.0)
         rim_c = h * 0.43
         bulge = np.where(u > 0, rim_c + h * 0.22 * u**0.75, 0.0)
-        self._hull_y = np.maximum(rim, bulge).astype(np.int32)  # first non-hull row per column
+        self._hull_yf = np.maximum(rim, bulge).astype(np.float32)
+        self._hull_y = self._hull_yf.astype(np.int32)  # first non-hull row per column
         self._bulge_a = a
-        self._G = G = max(1, h - 6)  # ground line
+        self._G = G = max(0, min(h - 1, h - 6))  # ground line
 
         # Light pods along the lower edge of the hull
         n = max(8, w // self._POD_SPACING)
@@ -103,7 +104,7 @@ class _EncountersEffect(Effect):
         self._core_y = np.clip(py[:, None] + oy[None, :], 0, h - 1)
         self._core_w = np.array([0.5, 0.8, 0.5, 0.8, 1.0, 0.8], dtype=np.float32)
 
-        # Light boards: 5 note columns x 2 rows (bottom: ground, top: ship), two boards
+        # Light boards: 5 note columns x 2 rows (top: ground notes, bottom: ship), two boards
         cw, ch = 8, 3
         bw = 5 * (cw + 1) - 1
         bx0s = [int(w * 0.15), w - int(w * 0.15) - bw]
@@ -114,27 +115,22 @@ class _EncountersEffect(Effect):
                 for note in range(5):
                     x0 = bx + note * (cw + 1)
                     y0 = top + row * (ch + 1)
-                    self._cells.append((b, row, note, x0, y0, x0 + cw, y0 + ch))
-        self._board_box = [(bx - 1, top - 1, bx + bw + 1, G) for bx in bx0s]
-        self._board_val = np.zeros((2, 5), dtype=np.float32)  # row 0 ship, row 1 ground
+                    # Clamped to the frame so tiny canvases never wrap or overrun
+                    cx0, cx1 = min(max(0, x0), w), min(max(0, x0 + cw), w)
+                    cy0, cy1 = min(max(0, y0), h), min(max(0, y0 + ch), h)
+                    self._cells.append((b, row, note, cx0, cy0, cx1, cy1))
+        self._board_box = [
+            (max(0, bx - 1), min(max(0, top - 1), h), min(w, bx + bw + 1), G) for bx in bx0s
+        ]
+        self._board_val = np.zeros((2, 5), dtype=np.float32)  # 0 ship, 1 ground notes
 
-        # Separable light sources: pod glow, pod haze, board cells
-        sources = []
-        for x, y in zip(px, py):
-            sources.append((x, y, self._POD_GLOW))
-        for x, y in zip(px, py):
-            sources.append((x, y, self._POD_HAZE))
-        for _, _, _, x0, y0, x1, y1 in self._cells:
-            sources.append(((x0 + x1) / 2, (y0 + y1) / 2, self._CELL_GLOW))
-        ys = np.arange(h, dtype=np.float32)
-        gx, gy, wt = [], [], []
-        for x, y, (sx, sy, oy_, wgt) in sources:
-            gx.append(np.exp(np.maximum(-0.5 * ((xs - x) / sx) ** 2, -20)))
-            gy.append(np.exp(np.maximum(-0.5 * ((ys - y - oy_) / sy) ** 2, -20)))
-            wt.append(wgt)
-        self._gx = np.ascontiguousarray(np.array(gx, dtype=np.float32))  # (S, w)
-        self._gyT = np.ascontiguousarray(np.array(gy, dtype=np.float32).T)  # (h, S)
-        self._src_w = np.array(wt, dtype=np.float32)
+        # Horizontal light profiles: pod glow and haze, and board cells (per board)
+        def gauss_x(x0: float, sx: float, x: np.ndarray) -> np.ndarray:
+            # Exponents clamped so far tails stay out of float32 denormals
+            return np.exp(np.maximum(-0.5 * ((x - x0) / sx) ** 2, -20)).astype(np.float32)
+
+        self._gx_glow = np.array([gauss_x(x, self._POD_GLOW[0], xs) for x in px])
+        self._gx_haze = np.array([gauss_x(x, self._POD_HAZE[0], xs) for x in px])
 
         # Twinkling hull lights (unique pixels) and stars in the visible sky
         yy, xx = np.mgrid[0:h, 0:w]
@@ -169,11 +165,14 @@ class _EncountersEffect(Effect):
         ]
         # Landing pad markers along the ground under the ship
         self._pad_x = np.arange(int(w * 0.33), int(w * 0.67), 16, dtype=np.int32)
-        self._people = [
-            int(x) for x in world.randint(int(w * 0.36), int(w * 0.64), max(1, w // 60))
-        ]
+        n_people = w // 60
+        lo, hi = int(w * 0.36), int(w * 0.64)
+        self._people = (
+            [int(x) for x in world.randint(lo, hi, n_people)] if n_people and hi > lo else []
+        )
 
         self._bake_scene()
+        self._bake_light()
 
         # Sequencer
         self._events: list[tuple[float, int, int]] = []
@@ -302,6 +301,48 @@ class _EncountersEffect(Effect):
         self._lmask = lmask[..., None].astype(np.float32)
         self._sky_f = (np.arange(h, dtype=np.float32) / max(1, h - 1))[:, None, None]
 
+    def _bake_light(self) -> None:
+        """Vertical light profiles, with the light mask and weights folded in.
+
+        The light field is a sum of (per-column colour line) x (baked profile), which
+        avoids a large per-frame matmul (very slow on the Pi). Each pod's light sits on
+        the hull edge, so its vertical profile follows the edge in every column.
+        """
+        h, w = self._h, self._w
+        ys = np.arange(h, dtype=np.float32)[:, None]
+        lmask = self._lmask[..., 0]
+
+        def band(sx_sy_off_wt: tuple, y0: np.ndarray) -> tuple[slice, np.ndarray]:
+            _, sy, off, wt = sx_sy_off_wt
+            prof = np.exp(np.maximum(-0.5 * ((ys - y0 - off) / sy) ** 2, -20)) * lmask * wt
+            rows = np.flatnonzero(prof.max(axis=1) > 2e-3)
+            sl = slice(int(rows[0]), int(rows[-1]) + 1) if len(rows) else slice(0, 0)
+            return sl, np.ascontiguousarray(prof[sl], dtype=np.float32)
+
+        edge = (self._hull_yf - 1.0)[None, :]
+        self._glow_rows, self._glow_prof = band(self._POD_GLOW, edge)
+        self._haze_rows, self._haze_prof = band(self._POD_HAZE, edge)
+
+        # Board cells light only the area around their board
+        sx, sy, _, wt = self._CELL_GLOW
+        self._cell_light = []  # (rows, cols, gx per row (5, xl), profile per row (r, xl))
+        for b, (bx0, by0, bx1, _) in enumerate(self._board_box):
+            xa, xb = max(0, int(bx0 - 3 * sx)), min(w, int(bx1 + 3 * sx))
+            ya = max(0, int(by0 - 3 * sy))
+            if xb <= xa or ya >= h:
+                continue
+            xl = np.arange(xa, xb, dtype=np.float32)
+            gxs, profs = [], []
+            for row in range(2):
+                cells = [c for c in self._cells if c[0] == b and c[1] == row]
+                centres = np.array([(c[3] + c[5]) / 2 for c in cells], dtype=np.float32)
+                gx = np.exp(np.maximum(-0.5 * ((xl[None, :] - centres[:, None]) / sx) ** 2, -20))
+                gxs.append(gx.astype(np.float32))
+                cy = (cells[0][4] + cells[0][6]) / 2
+                py = np.exp(-0.5 * ((ys[ya:] - cy) / sy) ** 2) * wt
+                profs.append(np.ascontiguousarray(py * lmask[ya:, xa:xb], dtype=np.float32))
+            self._cell_light.append((slice(ya, h), slice(xa, xb), gxs, profs))
+
     def _build_bg(self, palette: Palette) -> None:
         key = (palette.dim, palette.primary, palette.secondary, palette.accent, palette.highlight)
         if key == self._bg_key:
@@ -348,7 +389,7 @@ class _EncountersEffect(Effect):
                 cell = self._cells[b * 10 + 5 + note]
                 i = self._pl_cursor
                 self._pl_cursor = (i + 1) % self._MAX_PULSES
-                self._pl_x[i] = (cell[3] + cell[5]) // 2
+                self._pl_x[i] = min(max(0, (cell[3] + cell[5]) // 2), self._w - 1)
                 self._pl_y[i] = float(self._board_box[b][1])
                 self._pl_note[i] = note
                 self._pl_alive[i] = True
@@ -454,21 +495,23 @@ class _EncountersEffect(Effect):
             a = self._hl_amp * (0.55 + 0.45 * np.sin(tm * self._hl_fr + self._hl_ph))
             frame[self._hl_y, self._hl_x] += self._hl_col * a[:, None]
 
-        # Light field: pods (glow + haze) and board cells, as separable Gaussians
+        # Light field: per-column colour lines times baked vertical profiles
         pod_rgb = self._pod_col * self._pod_val[:, None]
-        haze = 1.0 + self._haze_boost
-        cell_rgb = np.array(
-            [
-                self._note_col[note] * self._board_val[row ^ 1, note]
-                for _, row, note, *_ in self._cells
-            ],
-            dtype=np.float32,
-        ).reshape(-1, 3)
-        src = np.concatenate([pod_rgb, pod_rgb * haze, cell_rgb], 0) * self._src_w[:, None]
-        light = np.empty((h, w, 3), dtype=np.float32)
+        e_glow = pod_rgb.T @ self._gx_glow  # (3, w)
+        e_haze = (pod_rgb.T * (1.0 + self._haze_boost)) @ self._gx_haze
+        gr, hr = self._glow_rows, self._haze_rows
         for c in range(3):
-            np.matmul(self._gyT * src[None, :, c], self._gx, out=light[..., c])
-        frame += light * self._lmask
+            frame[gr, :, c] += self._glow_prof * e_glow[c]
+            frame[hr, :, c] += self._haze_prof * e_haze[c]
+        for b, (rows, cols, gxs, profs) in enumerate(self._cell_light):
+            region = frame[rows, cols]
+            for row in range(2):
+                v = self._board_val[row ^ 1]
+                if v.max() < 0.01:
+                    continue
+                e = (self._note_col * v[:, None]).T @ gxs[row]  # (3, xl)
+                for c in range(3):
+                    region[..., c] += profs[row] * e[c]
 
         # Board cells: dim when idle, full colour when sounding
         for _, row, note, x0, y0, x1, y1 in self._cells:
