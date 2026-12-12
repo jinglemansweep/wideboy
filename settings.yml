@@ -1,5 +1,6 @@
 general:
   log_level: info
+  default_tag: ""  # effect tag to filter rotation by on startup ("" = all)
 
 display:
   canvas:

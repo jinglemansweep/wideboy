@@ -108,6 +108,7 @@ class DisplayState:
 def _build_scene(settings: Settings):
     from .core.factory import (
         add_system_overlays,
+        apply_default_tag,
         build_background,
         build_widgets,
         collect_entity_ids,
@@ -119,6 +120,7 @@ def _build_scene(settings: Settings):
     scene = load_scene(settings.scenes.file)
     palettes = load_palettes("palettes.yml")
     background = build_background(scene, palette_definitions=palettes)
+    apply_default_tag(background, settings.general.default_tag)
     widgets = build_widgets(
         scene,
         canvas_width=settings.display.canvas.width,

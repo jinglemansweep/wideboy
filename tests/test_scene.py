@@ -308,3 +308,37 @@ def test_build_widgets_centered_grid_ignores_clock_side():
     assert left_grid.position == (centered_x, 0)
     assert right_clock.position == (638, 0)
     assert left_clock.position == (2, 0)
+
+
+def _composite(effects):
+    from wideboy.backgrounds.composite import CompositeBackground
+    from wideboy.backgrounds.procedural import ProceduralBackground
+
+    bgs = [ProceduralBackground(settings={"effect": e}) for e in effects]
+    return CompositeBackground(backgrounds=bgs, conditions=[None] * len(bgs))
+
+
+def test_apply_default_tag_sets_filter():
+    from wideboy.core.factory import apply_default_tag
+
+    bg = _composite(["plasma", "snowflakes"])
+    apply_default_tag(bg, "festive")
+    assert bg.tag_filter == "festive"
+    assert bg._backgrounds[bg._current_index]._effect_name == "snowflakes"
+
+
+def test_apply_default_tag_empty_or_all_is_noop():
+    from wideboy.core.factory import apply_default_tag
+
+    bg = _composite(["plasma", "snowflakes"])
+    apply_default_tag(bg, "")
+    apply_default_tag(bg, "all")
+    assert bg.tag_filter == ""
+
+
+def test_apply_default_tag_unknown_is_ignored():
+    from wideboy.core.factory import apply_default_tag
+
+    bg = _composite(["plasma", "snowflakes"])
+    apply_default_tag(bg, "no-such-tag")
+    assert bg.tag_filter == ""

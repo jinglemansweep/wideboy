@@ -15,6 +15,7 @@ Settings are loaded in precedence order, with later files overriding earlier one
 |---|---|---|---|
 | `general.log_level` | `info` | `debug`, `info`, `warning`, `error` |
 | `general.fps` | `30` | Target frame rate |
+| `general.default_tag` | `""` | Effect tag to filter the rotation by on startup and scene reload (`""` = all; see [Default tag](#default-tag)) |
 | `display.canvas.width` | `768` | Logical display width |
 | `display.canvas.height` | `64` | Logical display height |
 | `display.matrix.enabled` | `false` | Enable hardware matrix (disable for emulator) |
@@ -207,6 +208,23 @@ effect_tags:
 effect_tags:
   plasma: [morning]    # result: [morning], not [evening, morning]
 ```
+
+### Default tag
+
+`general.default_tag` sets the tag filter the background rotation starts with,
+the same as picking that tag from the HASS tag dropdown. Handy for seasonal
+sets without touching the scene file:
+
+```yaml
+# settings.local.yml
+general:
+  default_tag: festive
+```
+
+It is applied on startup and again whenever the scene is reloaded. Selecting a
+different tag over MQTT still overrides it until the next restart. Custom tags
+from [`effect_tags`](#custom-effect-tags) work too. An unknown tag logs a
+warning and leaves the rotation unfiltered.
 
 ### Widgets
 

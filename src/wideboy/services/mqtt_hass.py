@@ -441,13 +441,19 @@ class MqttHassService:
 
     def _reload_scene(self, scene_file: str) -> None:
         try:
-            from ..core.factory import add_system_overlays, build_background, build_widgets
+            from ..core.factory import (
+                add_system_overlays,
+                apply_default_tag,
+                build_background,
+                build_widgets,
+            )
             from ..core.scene import load_scene
             from ..render.palette import load_palettes
 
             scene = load_scene(scene_file)
             palettes = load_palettes("palettes.yml")
             background = build_background(scene, palette_definitions=palettes)
+            apply_default_tag(background, self._settings.general.default_tag)
             widgets = build_widgets(
                 scene,
                 canvas_width=self._settings.display.canvas.width,
@@ -464,6 +470,8 @@ class MqttHassService:
                 canvas_height=self._settings.display.canvas.height,
             )
             self._settings.scenes.file = scene_file
+            self._current_state["tag"] = self._get_current_tag()
+            self._publish_state("tag")
 
             logger.info("Scene reloaded: %s", scene_file)
         except Exception:

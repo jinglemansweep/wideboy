@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 class GeneralConfig(BaseModel):
     log_level: str = "info"
     fps: int = 30
+    default_tag: str = ""  # effect tag to filter rotation by on startup ("" = all)
 
 
 class CanvasConfig(BaseModel):

@@ -42,3 +42,14 @@ def test_layout_clock_side():
     assert Settings(layout={"clock_side": "left"}).layout.clock_side == "left"
     with pytest.raises(ValidationError):
         Settings(layout={"clock_side": "middle"})
+
+
+def test_default_tag_from_local_settings(tmp_path):
+    (tmp_path / "settings.yml").write_text('general:\n  default_tag: ""\n')
+    (tmp_path / "settings.local.yml").write_text("general:\n  default_tag: festive\n")
+    s = load_settings(
+        base_dir=tmp_path,
+        settings_files=["settings.yml", "settings.local.yml"],
+    )
+    assert s.general.default_tag == "festive"
+    assert Settings().general.default_tag == ""

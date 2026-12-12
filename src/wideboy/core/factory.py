@@ -39,6 +39,21 @@ def _build_tile_grid(position, settings: dict) -> TileGridWidget:
     return TileGridWidget(columns=columns, position=position)
 
 
+def apply_default_tag(background: Background, tag: str) -> None:
+    """Apply the configured startup tag filter to a rotating background."""
+    if not tag or tag == "all":
+        return
+    if not isinstance(background, CompositeBackground):
+        logger.warning("default_tag %r ignored: scene has no rotating background", tag)
+        return
+    from ..backgrounds.procedural import get_all_tags
+
+    if tag not in get_all_tags():
+        logger.warning("default_tag %r matches no effects; ignoring", tag)
+        return
+    background.set_tag(tag)
+
+
 def build_background(
     scene: SceneDef,
     palette_definitions: dict[str, Palette] | None = None,
