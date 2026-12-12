@@ -70,7 +70,7 @@ widgets:
               icon: 0xE599
               visible_when: days_until
               visible_attribute: timestamp
-              threshold: 14
+              threshold: 7
               color_bg_alert: [64, 0, 0, 255]
               color_icon_bg_alert: [255, 0, 0, 255]
 
