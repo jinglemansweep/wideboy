@@ -124,7 +124,7 @@ widgets:
             color_bg_alert: [64, 0, 0, 255]
             color_icon_bg_alert: [255, 0, 0, 255]
 
-        # Column 6: Weather (visible when data available)
+        # Column 6: Weather (temperature when available; wind and rain only when > 0)
         - - entity_id: sensor.openweathermap_temperature
             icon: 0xF2C9  # temperature-half (thermometer)
             visible_when: defined
@@ -132,12 +132,14 @@ widgets:
 
           - entity_id: sensor.openweathermap_wind_speed
             icon: 0xF72E
-            visible_when: defined
+            visible_when: above
+            threshold: 0
             label_template: "{value:.0f}m/s"
 
           - entity_id: sensor.openweathermap_rain
             icon: 0xF0E9
-            visible_when: defined
+            visible_when: above
+            threshold: 0
             label_template: "{value:.0f}mm"
 
 homeassistant:
