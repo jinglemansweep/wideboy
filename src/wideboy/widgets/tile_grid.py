@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 TILE_HEIGHT = 13
 ICON_WIDTH = 15
 ICON_Y_OFFSET = 1  # glyphs sit high in the font; nudge to look centred
+LABEL_Y_OFFSET = -1  # text sits low in the font; nudge up to look centred
 MIN_TILE_WIDTH = 24
 TEXT_PAD = 2
 
@@ -716,7 +717,7 @@ class TileGridWidget(Layer):
             cx = ICON_WIDTH
 
         label = self._get_label(tile)
-        surf.blit(label, (cx + 1, (TILE_HEIGHT - label.get_height()) // 2))
+        surf.blit(label, (cx + 1, (TILE_HEIGHT - label.get_height()) // 2 + LABEL_Y_OFFSET))
         return surf
 
     def _pulse(self) -> float:
