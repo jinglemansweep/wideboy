@@ -84,7 +84,6 @@ widgets:
               label_attribute: message
               label_template: "{value} ({days}d)"
               threshold: 28
-              color_icon_bg: [255, 100, 180, 255]
 
         # Doors (shown while open)
         - color: [255, 0, 0, 255]
