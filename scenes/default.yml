@@ -82,7 +82,6 @@ widgets:
               visible_when: days_until
               visible_attribute: start_time
               label_attribute: message
-              label_template: "{value} ({days}d)"
               threshold: 28
 
         # Doors (shown while open)
