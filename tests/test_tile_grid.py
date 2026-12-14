@@ -249,3 +249,53 @@ def test_every_group_draws_its_marker():
         m = grid._groups[gi].markers[0]
         x = int(m.x) - grid._origin + 1
         assert tuple(surface.get_at((x, TILE_HEIGHT // 2)))[:3] == color
+
+
+def _calendar_start(days):
+    from datetime import date, timedelta
+
+    when = date.today() + timedelta(days=days)
+    return f"{when.isoformat()} 00:00:00"
+
+
+def _birthday_tile(**kw):
+    return Tile(
+        "calendar.birthdays",
+        visible_when="days_until",
+        visible_attribute="start_time",
+        label_attribute="message",
+        threshold=28,
+        **kw,
+    )
+
+
+def test_calendar_event_window():
+    tile = _birthday_tile()
+    assert tile.is_visible(_calendar_start(10))
+    assert tile.is_visible(_calendar_start(28))
+    assert not tile.is_visible(_calendar_start(29))
+
+
+def test_label_from_attribute():
+    tile = _birthday_tile()
+    assert tile.label_text(_calendar_start(5), "Alice") == "Alice"
+    assert tile.label_text(_calendar_start(5), None) == "N/A"
+    days = _birthday_tile(label_template="{value} ({days}d)")
+    assert days.label_text(_calendar_start(5), "Alice") == "Alice (5d)"
+    assert days.label_text(_calendar_start(0), "Alice") == "Alice (0d)"
+
+
+def test_calendar_tile_shows_event_title():
+    tile = _birthday_tile(label_template="{value} ({days}d)")
+    grid = _grid([[tile]])
+    grid.set_state(
+        {
+            "calendar.birthdays": {
+                "state": "off",
+                "attributes": {"message": "Alice", "start_time": _calendar_start(3)},
+            }
+        }
+    )
+    _settle(grid)
+    assert grid._anims[tile].visible
+    assert grid._anims[tile].text == "Alice (3d)"

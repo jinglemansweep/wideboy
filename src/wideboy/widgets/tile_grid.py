@@ -111,6 +111,7 @@ class Tile:
         icon: int | None = None,
         label: str | None = None,
         label_template: str = _DEFAULT_TEMPLATE,
+        label_attribute: str | None = None,
         visible_when: str = "always",
         visible_attribute: str = "state",
         threshold: float | None = None,
@@ -128,6 +129,7 @@ class Tile:
         self.icon = icon
         self.label = label
         self.label_template = label_template
+        self.label_attribute = label_attribute
         self.visible_when = visible_when
         self.visible_attribute = visible_attribute
         self.threshold = threshold
@@ -188,6 +190,22 @@ class Tile:
         above = self.alert_above is not None and v > self.alert_above
         return below or above
 
+    def _attribute_label(self, raw_state: str | None, label_raw: str | None) -> str:
+        """Label from ``label_attribute``; ``days_until`` tiles also get ``{days}``."""
+        if label_raw is None:
+            return NOT_APPLICABLE
+        fields: dict[str, Any] = {"value": label_raw}
+        if self.visible_when == "days_until":
+            when = _parse_when(raw_state)
+            if when is not None:
+                days = _days_until(when)
+                fields["days"] = abs(days)
+                fields["until"] = days
+        try:
+            return self.label_template.format(**fields)
+        except Exception:
+            return label_raw
+
     def _days_label(self, days: int) -> str:
         if self.label_template == _DEFAULT_TEMPLATE:
             if days == 0:
@@ -198,9 +216,11 @@ class Tile:
         except Exception:
             return str(days)
 
-    def label_text(self, raw_state: str | None) -> str:
+    def label_text(self, raw_state: str | None, label_raw: str | None = None) -> str:
         if self.label is not None:
             return self.label
+        if self.label_attribute is not None:
+            return self._attribute_label(raw_state, label_raw)
         if raw_state is None:
             return NOT_APPLICABLE
         if self.visible_when == "days_until":
@@ -482,13 +502,22 @@ class TileGridWidget(Layer):
                 self._needs_check = True
 
     def _get_raw_state(self, tile: Tile) -> str | None:
+        return self._get_attr(tile, tile.visible_attribute)
+
+    def _get_label_raw(self, tile: Tile) -> str | None:
+        if tile.label_attribute is None:
+            return None
+        return self._get_attr(tile, tile.label_attribute)
+
+    def _get_attr(self, tile: Tile, attribute: str) -> str | None:
+        """A state key or entity attribute as text; undefined states give None."""
         entity_data = self.ha_state.get(tile.entity_id, {})
         raw = None
         if isinstance(entity_data, dict):
-            raw = entity_data.get(tile.visible_attribute)
+            raw = entity_data.get(attribute)
             attrs = entity_data.get("attributes")
             if raw is None and isinstance(attrs, dict):
-                raw = attrs.get(tile.visible_attribute)
+                raw = attrs.get(attribute)
         if raw is None:
             return None
         raw = str(raw)
@@ -499,7 +528,7 @@ class TileGridWidget(Layer):
             raw = self._get_raw_state(tile)
             visible = tile.is_visible(raw)
             alert = tile.is_alert(raw)
-            text = tile.label_text(raw)
+            text = tile.label_text(raw, self._get_label_raw(tile))
             if text != anim.text or alert != anim.alert:
                 if anim.text is not None and text != anim.text and anim.visible and visible:
                     anim.flash = 1.0
@@ -620,7 +649,7 @@ class TileGridWidget(Layer):
             return surf
         text = self._anims[tile].text
         if text is None:
-            text = tile.label_text(self._get_raw_state(tile))
+            text = tile.label_text(self._get_raw_state(tile), self._get_label_raw(tile))
         fg = pygame.Color(*tile.color_fg)
         outline = pygame.Color(*tile.color_outline)
         value, units = split_value_units(text)

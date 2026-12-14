@@ -74,6 +74,18 @@ widgets:
               color_bg_alert: [64, 0, 0, 255]
               color_icon_bg_alert: [255, 0, 0, 255]
 
+        # Birthdays (next one, shown within 28 days)
+        - color: [255, 100, 180, 255]
+          tiles:
+            - entity_id: calendar.birthdays
+              icon: 0xF1FD  # cake-candles
+              visible_when: days_until
+              visible_attribute: start_time
+              label_attribute: message
+              label_template: "{value} ({days}d)"
+              threshold: 28
+              color_icon_bg: [255, 100, 180, 255]
+
         # Doors (shown while open)
         - color: [255, 0, 0, 255]
           tiles:
@@ -164,6 +176,7 @@ homeassistant:
     - binary_sensor.bin_food
     - input_datetime.dogs_flea_treatment
     - input_datetime.dogs_worm_treatment
+    - calendar.birthdays
     - binary_sensor.front_door_contact_sensor_contact
     - binary_sensor.back_door_contact_sensor_contact
     - sensor.ds920plus_volume_used

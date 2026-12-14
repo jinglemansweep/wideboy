@@ -372,6 +372,7 @@ Tile fields:
 | `icon` | FontAwesome codepoint (hex) |
 | `label` | Static label text |
 | `label_template` | Format string: `{value}`, `{value:.1f}`, etc. Numeric labels draw their unit suffix in a smaller font on the same baseline. `days_until` tiles default to `3d` / `Today` / `2d ago`; a custom template gets `{value}` (signed days, negative when overdue) and `{days}` (absolute) |
+| `label_attribute` | Take the label's `{value}` from this state key or entity attribute instead of the visibility value, e.g. `message` for a calendar event's title. On `days_until` tiles the template also gets `{days}` (days remaining) and `{until}` (signed). Missing attribute shows `N/A` |
 | `visible_when` | Condition for showing the tile (see below) |
 | `visible_attribute` | State key or entity attribute to check, e.g. `timestamp` for `days_until` (default `state`). Epoch numbers and ISO dates both work |
 | `threshold` | Numeric threshold for `below`/`above`, or days of warning for `days_until` |
@@ -381,6 +382,20 @@ Tile fields:
 | `color_icon_bg` | Icon background colour when condition is met |
 | `color_bg_alert` | Background colour while in alert (`alert_below`/`alert_above` crossed, or an overdue `days_until` tile when alert colours are set). Alert tiles pulse |
 | `color_icon_bg_alert` | Icon background colour while in alert |
+
+Calendar entities expose their current or next event as attributes, so a `days_until` tile can show an upcoming event by name:
+
+```yaml
+- entity_id: calendar.birthdays
+  icon: 0xF1FD
+  visible_when: days_until
+  visible_attribute: start_time   # when the event starts
+  label_attribute: message        # event title
+  label_template: "{value} ({days}d)"   # e.g. "Alice (5d)"
+  threshold: 28
+```
+
+HA only exposes one event per calendar entity (the current or next one), so the tile shows the nearest event.
 
 Visibility conditions:
 
