@@ -134,7 +134,7 @@ Animated Mandelbrot zoom. Tags: `abstract`, `geometric`. Palette: `sunset`.
 
 ![matrix](docs/screenshots/matrix.png)
 
-Falling green code rain. Tags: `retro`, `dark`. Palette: `forest`.
+Digital rain of glowing glyphs in two depths. Columns of angular, procedurally generated glyphs fall in cell steps, each led by a white-hot head and trailing off into the palette colour, with glyphs flickering and changing as they fall. A dimmer layer of smaller glyphs falls behind, and lit glyphs bloom. Every so often a cascade sweeps across the panel, launching a bright new drop in each column it passes. Tags: `retro`, `dark`. Palette: `forest`.
 
 ### Outrun
 
