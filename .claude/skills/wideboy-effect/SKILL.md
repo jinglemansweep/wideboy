@@ -110,8 +110,8 @@ x = _XEffect()     module singleton, imported by _registry.py
 - Do blur and glow at half resolution, then upsample (snowflakes). Splat many sub-pixel
   points with one `np.bincount` call.
 - Pre-render glow stamps (`_glow_kernel`) and sprites (`compile_sprite`) once in `_init`.
-- `_SCALE_EFFECTS` (half-res render) is only for full-screen per-pixel maths such as aurora
-  and mandelbrot, not for sprite scenes.
+- `_SCALE_EFFECTS` (half-res render, nearest-neighbour upscale) is only for full-screen
+  per-pixel maths such as mandelbrot, not for scenes with stars, sprites or fine detail.
 
 ## Robustness rules (a crash kills the display)
 

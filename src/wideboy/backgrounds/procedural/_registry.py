@@ -142,7 +142,7 @@ class ProceduralBackground(Background):
     runtime multiplier on top of it.
     """
 
-    _SCALE_EFFECTS = {"aurora", "mandelbrot"}
+    _SCALE_EFFECTS = {"mandelbrot"}
 
     def __init__(self, settings: dict[str, Any] | None = None) -> None:
         super().__init__(settings)

@@ -32,7 +32,7 @@ Retro vector asteroids game. Tags: `game`, `retro`, `energetic`. Palette: `mono`
 
 ![aurora](docs/screenshots/aurora.png)
 
-Undulating aurora borealis bands. Tags: `abstract`, `calm`, `dark`. Palette: `ocean`.
+Aurora curtains over a pine forest at night. Each curtain hangs from a ragged, meandering hem that fades up into a taller glow of a second colour, combed into vertical rays that drift and flicker, and drifts in and out along its length. Stars twinkle behind the dark treeline. Every so often a substorm rolls along a curtain, brightening it and setting its rays racing, and the odd shooting star crosses the sky. Tags: `nature`, `calm`, `dark`. Palette: `neon`.
 
 ### Boids
 

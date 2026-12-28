@@ -137,6 +137,6 @@ Before committing changes, verify that docs are in sync with the codebase:
 
 - Canvas is **768x64**. All rendering targets this resolution.
 - Effects return numpy arrays converted via `pygame.surfarray.make_surface(arr.transpose(1, 0, 2))`.
-- Expensive effects (aurora, mandelbrot) render at half resolution and scale up — see `_SCALE_EFFECTS` in `_registry.py`.
+- Expensive full-screen per-pixel effects (mandelbrot) render at half resolution and scale up — see `_SCALE_EFFECTS` in `_registry.py`.
 - Widgets use cached surfaces via `Layer` — call `mark_dirty()` when content changes to force re-render.
 - `deploy.sh <host>` rsyncs to Pi. It copies `settings.yml` but excludes `secrets.yml` and `settings.local.yml`.
