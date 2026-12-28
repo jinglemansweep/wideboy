@@ -19,6 +19,8 @@ SETTINGS_FILES = ["settings.yml", "settings.local.yml", "secrets.yml"]
 
 SPEED_MIN = 0.1
 SPEED_MAX = 5.0
+INTERVAL_MIN = 5  # seconds between effect rotations
+INTERVAL_MAX = 3600
 
 
 class _Section(BaseModel):
@@ -122,6 +124,7 @@ class ControlsConfig(_Section):
     occasions: list[str] = Field(default_factory=list)
     palette: str = "auto"
     speed: float = Field(1.0, ge=SPEED_MIN, le=SPEED_MAX)
+    interval: int = Field(60, ge=INTERVAL_MIN, le=INTERVAL_MAX)
 
 
 # YAML data for the settings source below; set by load_settings() for the

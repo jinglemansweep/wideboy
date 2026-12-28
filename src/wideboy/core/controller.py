@@ -1,7 +1,7 @@
 """Runtime display state and the single place it is changed.
 
 Everything Home Assistant can control over MQTT (power, brightness, scene,
-effect, tag, occasions, palette, speed) is a *control*. Startup values come from the
+effect, tag, occasions, palette, speed, interval) is a *control*. Startup values come from the
 ``defaults:`` settings section; MQTT (including retained state restored on
 startup) changes them through :meth:`DisplayController.apply`. Every change
 happens on the main thread, between frames.
@@ -13,7 +13,7 @@ import logging
 import time
 from typing import Any
 
-from ..config import SPEED_MAX, SPEED_MIN, ControlsConfig, Settings
+from ..config import INTERVAL_MAX, INTERVAL_MIN, SPEED_MAX, SPEED_MIN, ControlsConfig, Settings
 from ..render.brightness import BrightnessManager
 from ..render.palette import Palette, load_palettes
 from .scene import SceneDef, list_scenes, load_scene, scene_path
@@ -31,6 +31,7 @@ CONTROL_NAMES = (
     "effect",
     "palette",
     "speed",
+    "interval",
     "power",
     "brightness",
     "fg_brightness",
@@ -180,6 +181,7 @@ class DisplayController:
             changed.add("palette")
         bg.set_palette(None if c.palette == AUTO else c.palette)
         bg.set_speed(c.speed)
+        bg.set_interval(c.interval)
         return changed
 
     # -- controls ----------------------------------------------------------
@@ -309,6 +311,15 @@ class DisplayController:
         self.state.background.set_speed(speed)
         self.controls.speed = speed
         return {"speed"}
+
+    def _set_interval(self, value: Any) -> set[str]:
+        seconds = max(INTERVAL_MIN, min(INTERVAL_MAX, round(float(value))))
+        if seconds == self.controls.interval:
+            return set()
+        self.state.background.set_interval(seconds)
+        self.controls.interval = seconds
+        logger.info("Rotation interval %ds", seconds)
+        return {"interval"}
 
     def _set_power(self, value: Any) -> set[str]:
         on = _truthy(value)

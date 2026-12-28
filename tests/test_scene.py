@@ -388,3 +388,21 @@ def test_composite_lock_survives_tag_filter_and_update():
     comp.set_effect(None)
     comp.update(0.1)
     assert comp.current_effect == "tetris"
+
+
+def test_composite_rotates_on_interval_slots(monkeypatch):
+    from wideboy.backgrounds import composite as comp_mod
+    from wideboy.backgrounds.composite import CompositeBackground
+
+    now = [1000.0]
+    monkeypatch.setattr(comp_mod.time, "time", lambda: now[0])
+    comp = CompositeBackground([DummyBg("plasma"), DummyBg("aurora")], [None, None])
+    comp.set_interval(10)
+    comp.update(0.1)
+    assert comp.current_effect == "plasma"
+    now[0] = 1009.0  # same 10 s slot
+    comp.update(0.1)
+    assert comp.current_effect == "plasma"
+    now[0] = 1010.0  # next slot, aligned to the clock
+    comp.update(0.1)
+    assert comp.current_effect == "aurora"

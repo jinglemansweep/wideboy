@@ -24,7 +24,7 @@ from typing import Any
 import paho.mqtt.client as mqtt
 
 from .. import __version__
-from ..config import SPEED_MAX, SPEED_MIN, MqttConfig
+from ..config import INTERVAL_MAX, INTERVAL_MIN, SPEED_MAX, SPEED_MIN, MqttConfig
 from ..core.controller import DisplayController
 
 logger = logging.getLogger(__name__)
@@ -66,6 +66,20 @@ ENTITIES: tuple[EntitySpec, ...] = (
         "Speed",
         {"min": SPEED_MIN, "max": SPEED_MAX, "step": 0.1, "entity_category": "config"},
     ),
+    EntitySpec(
+        "number",
+        "interval",
+        "Rotation Interval",
+        {
+            "min": INTERVAL_MIN,
+            "max": INTERVAL_MAX,
+            "step": 5,
+            "mode": "box",
+            "unit_of_measurement": "s",
+            "icon": "mdi:timer-sync-outline",
+            "entity_category": "config",
+        },
+    ),
     EntitySpec("select", "scene", "Scene", options=DisplayController.available_scenes),
     EntitySpec("select", "effect", "Effect", options=DisplayController.available_effects),
     EntitySpec("select", "tag", "Tag", options=DisplayController.available_tags),
@@ -102,6 +116,7 @@ CONTROL_ENTITY = {
     "brightness": "light",
     "fg_brightness": "fg_brightness",
     "speed": "speed",
+    "interval": "interval",
     "scene": "scene",
     "effect": "effect",
     "tag": "tag",
@@ -313,7 +328,7 @@ class MqttHassService:
             if "brightness" in data:
                 out["brightness"] = float(data["brightness"])
             return out
-        if object_id in ("fg_brightness", "speed"):
+        if object_id in ("fg_brightness", "speed", "interval"):
             return {object_id: float(payload)}
         if object_id in ("scene", "effect", "tag", "palette"):
             return {object_id: payload.strip()}
@@ -397,6 +412,8 @@ class MqttHassService:
             return str(c.fg_brightness)
         if object_id == "speed":
             return f"{c.speed:g}"
+        if object_id == "interval":
+            return str(c.interval)
         if object_id in ("scene", "effect", "tag", "palette"):
             return str(getattr(c, object_id))
         if object_id == "active_effect":

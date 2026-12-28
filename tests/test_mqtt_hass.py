@@ -283,3 +283,11 @@ def test_stop_publishes_offline(svc):
     first = svc._client.publish.call_args_list[0]
     assert first.args[:2] == ("test_display/status", "offline")
     svc._client.disconnect.assert_called_once()
+
+
+def test_interval_entity(svc):
+    by_id = {e.object_id: svc._discovery_payload(e) for e in svc._entities}
+    assert (by_id["interval"]["min"], by_id["interval"]["max"]) == (5, 3600)
+    assert MqttHassService._decode("interval", "30") == {"interval": 30.0}
+    svc._ctrl.apply("interval", 30)
+    assert svc._encode_state("interval") == "30"

@@ -254,3 +254,14 @@ def test_occasions_ignored_by_single_effect_scene(scenes):
     ctrl = _controller(scenes, scene="single", occasions=["festive"])
     assert ctrl.apply("occasions", []) == {"occasions"}
     assert ctrl.active_effect == "plasma"
+
+
+def test_interval_clamped_and_applied(scenes):
+    ctrl = _controller(scenes)
+    assert ctrl.controls.interval == 60
+    assert ctrl.apply("interval", 2) == {"interval"}
+    assert ctrl.controls.interval == 5
+    assert ctrl.state.background._interval == 5
+    ctrl.apply("interval", 99999)
+    assert ctrl.controls.interval == 3600
+    assert ctrl.apply("interval", "soon") == set()

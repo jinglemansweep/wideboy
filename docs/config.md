@@ -67,6 +67,7 @@ defaults:
   occasions: []        # occasion_tags switched on (the rest are hidden)
   palette: auto        # auto = each effect's default palette
   speed: 1.0           # animation speed multiplier, 0.1-5.0
+  interval: 60         # seconds between effect rotations, 5-3600
 ```
 
 When MQTT is enabled, wideboy reads its own retained state topics back from the
@@ -128,7 +129,8 @@ Each palette has five colour channels used by effects.
 
 ### Backgrounds
 
-Multiple backgrounds can be listed. They rotate every minute with a 1-second crossfade.
+Multiple backgrounds can be listed. They rotate every `interval` seconds (default 60, on the
+minute) with a 1-second crossfade.
 If `backgrounds` is omitted, the scene rotates through every procedural effect.
 
 A background can be limited to a time window with `after` and/or `before`
@@ -478,6 +480,7 @@ When MQTT is enabled, wideboy publishes Home Assistant discovery entities:
 | `light` | Light | `power`, `brightness` | Master on/off + background brightness (0-100%) |
 | `fg_brightness` | Number | `fg_brightness` | Widget brightness (0-100%) |
 | `speed` | Number | `speed` | Animation speed multiplier (0.1-5.0) |
+| `interval` | Number | `interval` | Seconds between effect rotations (5-3600, default 60) |
 | `scene` | Select | `scene` | Switch scene file |
 | `effect` | Select | `effect` | Pin an effect from the scene, or `auto` to rotate |
 | `tag` | Select | `tag` | Rotate only effects with this tag, or `all` |

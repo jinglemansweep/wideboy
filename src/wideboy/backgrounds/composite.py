@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime
 from typing import Any
 
@@ -16,7 +17,9 @@ def _name(bg: Background) -> str:
 
 
 class CompositeBackground(Background):
-    """Rotates through child backgrounds once a minute with a crossfade.
+    """Rotates through child backgrounds every ``interval`` seconds with a crossfade.
+
+    Rotation is aligned to the clock: the default of 60 s switches on the minute.
 
     Children can be restricted by a time-of-day condition, a tag filter and
     occasion switches.
@@ -33,7 +36,8 @@ class CompositeBackground(Background):
         self._backgrounds = backgrounds
         self._conditions = conditions
         self._current_index = 0
-        self._last_minute: int | None = None
+        self._interval = 60.0
+        self._last_slot: int | None = None
         self._transition_duration = 1.0
         self._prev_index: int | None = None
         self._transition_elapsed = 0.0
@@ -62,7 +66,7 @@ class CompositeBackground(Background):
             return
         self._prev_index = self._current_index
         self._current_index = index
-        self._last_minute = datetime.now().minute
+        self._last_slot = self._slot()
         self._transition_elapsed = 0.0
         suffix = f" ({reason})" if reason else ""
         logger.info("Background -> %s%s", _name(self._backgrounds[index]), suffix)
@@ -101,7 +105,7 @@ class CompositeBackground(Background):
         if name is None:
             if self._locked:
                 self._locked = False
-                self._last_minute = datetime.now().minute
+                self._last_slot = self._slot()
                 logger.info("Effect unlocked")
             return True
         for i, bg in enumerate(self._backgrounds):
@@ -158,6 +162,14 @@ class CompositeBackground(Background):
         for bg in self._backgrounds:
             bg.set_speed(speed)
 
+    def set_interval(self, seconds: float) -> None:
+        self._interval = max(1.0, float(seconds))
+        self._last_slot = self._slot()
+
+    def _slot(self, now: float | None = None) -> int:
+        """Index of the current rotation period, counted from the epoch."""
+        return int((time.time() if now is None else now) // self._interval)
+
     # -- frame -------------------------------------------------------------
 
     def update(self, dt: float) -> None:
@@ -171,15 +183,15 @@ class CompositeBackground(Background):
 
         if not self._locked:
             active = self._active_indices()
-            current_minute = datetime.now().minute
+            slot = self._slot()
             if self._current_index not in active:
                 self._switch_to(active[0])
-            elif self._last_minute is None:
-                self._last_minute = current_minute
-            elif current_minute != self._last_minute:
+            elif self._last_slot is None:
+                self._last_slot = slot
+            elif slot != self._last_slot:
                 pos = active.index(self._current_index)
                 self._switch_to(active[(pos + 1) % len(active)])
-                self._last_minute = current_minute
+                self._last_slot = slot
 
         self._backgrounds[self._current_index].update(dt)
 

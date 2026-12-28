@@ -64,3 +64,6 @@ class Background(abc.ABC):
 
     def set_speed(self, speed: float) -> None:
         pass
+
+    def set_interval(self, seconds: float) -> None:
+        """Seconds between rotations; only rotating backgrounds use it."""

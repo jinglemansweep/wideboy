@@ -260,7 +260,7 @@ Night swell rolling in from the horizon under a low moon. Swells grow as they ne
 - **State survives restarts**: HA's last selections are restored from retained MQTT state
 - **Scene-based config** in validated YAML with layered settings and env var overrides
 - **Emulator mode** for local development (no Pi required)
-- **Smooth transitions** between effects (1-second crossfade each minute)
+- **Smooth transitions** between effects (1-second crossfade, every minute by default; the interval is adjustable from Home Assistant)
 
 ## Quick start
 
