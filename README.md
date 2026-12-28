@@ -44,7 +44,7 @@ A starling murmuration over the reeds at dusk. Over a thousand starlings wheel a
 
 ![breakout](docs/screenshots/breakout.png)
 
-Paddle-and-ball brick breaker. Tags: `game`, `retro`, `energetic`. Palette: `neon`.
+A brick breaker played by an autopilot. A wall of glossy bevelled bricks in one of several patterns (solid, diamonds, wave, chequers, arch) fills the top of the panel, with a sheen sweeping across it. The paddle reads where the ball will land and angles its returns at what's left of the wall. Steel bricks crack on the first hit and break on the second; bomb bricks blow up their neighbours, sometimes setting off a chain. Broken bricks shower shards and sometimes drop a capsule: a wider paddle, multiball, twin lasers or a slower ball. A cleared wall flashes and the next pattern shimmers in; losing the third life brings the wall crashing down before a new game. Tags: `game`, `retro`, `energetic`. Palette: `neon`.
 
 ### Bubbles
 
