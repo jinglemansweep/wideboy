@@ -44,8 +44,8 @@ class _RingsEffect(Effect):
     tags = ("liquid", "calm", "nature")
 
     _C2 = 0.42  # wave speed^2 per substep (stable below 0.5)
-    _DAMP = 0.982
-    _SUBSTEPS = 2
+    _DAMP = 0.964  # per substep: same fade per second as before at half the speed
+    _SUBSTEPS = 1
     _RAIN = 5.0  # drops per second
     _RISE_MIN = 7.0
     _RISE_MAX = 13.0
