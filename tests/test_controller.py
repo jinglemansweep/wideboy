@@ -290,3 +290,66 @@ def test_flash_switch_reaches_effects(scenes):
     assert ctrl.apply("flash", "ON") == set()
     assert ctrl.apply("flash", False) == {"flash"}
     assert Effect.flash_enabled is False
+
+
+@pytest.mark.parametrize("value", ["inf", "nan", float("inf")])
+def test_non_finite_numbers_rejected(scenes, value):
+    ctrl = _controller(scenes)
+    for name in ("speed", "interval", "brightness", "fg_brightness"):
+        assert ctrl.apply(name, value) == set()
+    assert ctrl.controls.speed == 1.0
+    assert ctrl.controls.interval == 60
+
+
+def test_notification_expired_by_controller(scenes):
+    ctrl = _controller(scenes)
+    ctrl.notify("hello", duration=5)
+    expires = ctrl.state.notification["expire_time"]
+    ctrl.expire_notification(now=expires - 1)
+    assert ctrl.state.notification is not None
+    ctrl.expire_notification(now=expires)
+    assert ctrl.state.notification is None
+
+
+def test_failing_widget_does_not_stop_the_frame(scenes, caplog):
+    import pygame
+
+    from wideboy.__main__ import _render_frame
+
+    class Boom:
+        def update(self, dt):
+            raise RuntimeError("boom")
+
+    class Recorder:
+        rendered = 0
+
+        def update(self, dt):
+            pass
+
+        def render(self, surface, brightness=1.0):
+            Recorder.rendered += 1
+
+    ctrl = _controller(scenes)
+    ctrl.state.widgets = [Boom(), Recorder()]
+    screen = pygame.Surface((768, 64))
+    _render_frame(screen, ctrl, None, 1 / 30)
+    _render_frame(screen, ctrl, None, 1 / 30)
+    assert Recorder.rendered == 2
+    assert sum("Boom failed" in r.message for r in caplog.records) == 1  # throttled
+
+
+def test_palette_clock_ticked_once_per_frame(scenes):
+    from unittest.mock import patch
+
+    import pygame
+
+    from wideboy.__main__ import _render_frame
+
+    ctrl = _controller(scenes)
+    bg = ctrl.state.background
+    bg._switch_to(1)  # mid-crossfade: two children update this frame
+    assert bg._prev_index is not None
+    clock = ctrl.state.palette_clock
+    with patch.object(clock, "update", wraps=clock.update) as update:
+        _render_frame(pygame.Surface((768, 64)), ctrl, None, 1 / 30)
+    assert update.call_count == 1

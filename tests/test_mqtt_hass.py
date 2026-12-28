@@ -310,3 +310,16 @@ def test_flash_switch_entity(svc):
     with pytest.raises(ValueError):
         MqttHassService._decode("flash", "maybe")
     assert svc._encode_state("flash") == "OFF"
+
+
+@pytest.mark.parametrize("payload", ["inf", "-inf", "nan"])
+def test_non_finite_numbers_rejected_and_resynced(svc, payload):
+    _restored(svc)
+    for object_id in ("speed", "interval", "fg_brightness"):
+        _send(svc, object_id, payload)
+    _send(svc, "light", '{"brightness": Infinity}')  # json.loads accepts it
+    c = svc._ctrl.controls
+    assert (c.speed, c.interval, c.fg_brightness, c.brightness) == (1.0, 60, 80, 80)
+    published = _published(svc)
+    assert published["test_display/speed/state"] == "1"
+    assert published["test_display/interval/state"] == "60"

@@ -37,7 +37,7 @@ class GifBackground(Background):
                 # update() forever).
                 self._durations.append(duration if duration >= _MIN_FRAME else _DEFAULT_FRAME)
                 rgba = frame.convert("RGBA")
-                surf = pygame.image.fromstring(rgba.tobytes(), rgba.size, "RGBA")
+                surf = pygame.image.frombytes(rgba.tobytes(), rgba.size, "RGBA")
                 self._frames.append(surf.convert_alpha())
             logger.info("Loaded %d frames from %s", len(self._frames), path)
         except Exception:

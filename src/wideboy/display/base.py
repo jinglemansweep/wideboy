@@ -22,5 +22,5 @@ class Display(abc.ABC):
     def surface_to_pil(surface: pygame.Surface):
         from PIL import Image
 
-        pixels = pygame.image.tostring(surface, "RGB")
+        pixels = pygame.image.tobytes(surface, "RGB")
         return Image.frombytes("RGB", (surface.get_width(), surface.get_height()), pixels)

@@ -841,7 +841,21 @@ class _SantaEffect(Effect):
         )
         frame[y[m], x[m]] = np.maximum(frame[y[m], x[m]], col)
 
+    # The scene is drawn in fixed pixel coordinates (_GROUND etc.) for a
+    # 64-row panel; shorter canvases get it rendered at 64 rows and sampled down.
+    _DESIGN_H = 64
+
     def __call__(self, t: float, w: int, h: int, palette: Palette) -> np.ndarray:
+        if h >= self._DESIGN_H:
+            return self._render(t, w, h, palette)
+        dh = self._DESIGN_H
+        dw = max(1, round(w * dh / h))
+        frame = self._render(t, dw, dh, palette)
+        rows = np.arange(h) * dh // h
+        cols = np.arange(w) * dw // w
+        return np.ascontiguousarray(frame[rows][:, cols])
+
+    def _render(self, t: float, w: int, h: int, palette: Palette) -> np.ndarray:
         if w != self._w or h != self._h:
             self._init(w, h)
             self._sky = None

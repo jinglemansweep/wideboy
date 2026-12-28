@@ -93,3 +93,27 @@ def test_set_entity_ids_triggers_resubscribe():
     assert svc._resubscribe.is_set()
     svc._ws.close.assert_called_once()
     assert svc.entity_ids == ["sensor.b"]
+
+
+def test_change_event_removes_attributes():
+    svc = _svc()
+    svc._handle_ws_message(
+        {
+            "type": "event",
+            "event": {"a": {"sensor.a": {"s": "1", "a": {"unit": "W", "icon": "mdi:x"}}}},
+        }
+    )
+    svc._handle_ws_message(
+        {
+            "type": "event",
+            "event": {"c": {"sensor.a": {"+": {"s": "2"}, "-": {"a": ["icon"]}}}},
+        }
+    )
+    entity = svc.snapshot["sensor.a"]
+    assert entity["state"] == "2"
+    assert entity["attributes"] == {"unit": "W"}
+
+    # A removal on its own is applied too.
+    svc._handle_ws_message({"type": "event", "event": {"c": {"sensor.a": {"-": {"a": ["unit"]}}}}})
+    assert svc.snapshot["sensor.a"]["attributes"] == {}
+    assert svc.snapshot["sensor.a"]["state"] == "2"

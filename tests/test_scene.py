@@ -406,3 +406,92 @@ def test_composite_rotates_on_interval_slots(monkeypatch):
     now[0] = 1010.0  # next slot, aligned to the clock
     comp.update(0.1)
     assert comp.current_effect == "aurora"
+
+
+# -- strict scene config -----------------------------------------------------
+
+
+def _build(tmp_path, text: str):
+    from wideboy.core.factory import build_background, build_widgets
+    from wideboy.render.palette import load_palettes
+
+    (tmp_path / "s.yml").write_text(text)
+    scene = load_scene(str(tmp_path / "s.yml"))
+    build_background(scene, palette_definitions=load_palettes("palettes.yml"))
+    build_widgets(scene)
+    return scene
+
+
+@pytest.mark.parametrize(
+    ("text", "match"),
+    [
+        (
+            "backgrounds:\n  - settings:\n      effect: nope\n",
+            "unknown effect 'nope'",
+        ),
+        (
+            "backgrounds:\n  - tags: [retro]\n    settings:\n      effect: plasma\n",
+            "unknown setting.*effect",
+        ),
+        (
+            "backgrounds:\n  - settings:\n      effect: plasma\n      palette: nope\n",
+            "unknown palette 'nope'",
+        ),
+        ("palette:\n  default: nope\n", "unknown palette 'nope'"),
+        ("palette:\n  defualt: neon\n", "unknown key.*defualt"),
+        (
+            "palette:\n  rules:\n    - after: '25:00'\n      palette: neon\n",
+            "invalid time",
+        ),
+        ("backgrounds:\n  - tags: []\n    after: 'noon'\n", "invalid time"),
+        ("widgets:\n  - type: clock\n    settings:\n      colour_time: [1, 2, 3]\n", "clock"),
+        (
+            "widgets:\n  - type: tile_grid\n    settings:\n      rows: 2\n",
+            "tile_grid.*rows",
+        ),
+        (
+            "widgets:\n  - type: tile_grid\n    settings:\n      groups:\n"
+            "        - tiles:\n            - entity_id: sensor.a\n              visble_when: on\n",
+            "visble_when",
+        ),
+        (
+            "widgets:\n  - type: tile_grid\n    settings:\n      groups:\n"
+            "        - tiles:\n            - entity_id: sensor.a\n"
+            "              visible_when: below\n",
+            "needs a threshold",
+        ),
+        (
+            "widgets:\n  - type: tile_grid\n    settings:\n      groups:\n"
+            "        - colour: [1, 2, 3]\n          tiles: []\n",
+            "tile group",
+        ),
+    ],
+)
+def test_strict_scene_config(tmp_path, text, match):
+    with pytest.raises(ValueError, match=match):
+        _build(tmp_path, text)
+
+
+def test_unquoted_yaml_time_accepted(tmp_path):
+    scene = _build(tmp_path, "backgrounds:\n  - tags: []\n    after: 21:00\n")
+    assert scene.backgrounds[0].after == "21:00"
+
+
+def test_gif_zero_frame_delay_does_not_hang(tmp_path, monkeypatch):
+    import pygame
+    from PIL import Image
+
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+    pygame.display.init()
+    pygame.display.set_mode((1, 1))
+
+    from wideboy.backgrounds.gif import GifBackground
+
+    frames = [Image.new("RGB", (8, 4), c) for c in ("red", "green", "blue")]
+    path = tmp_path / "zero.gif"
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=0, loop=0)
+    bg = GifBackground({"path": str(path)})
+    assert len(bg._frames) == 3
+    assert all(d >= 0.02 for d in bg._durations)
+    bg.update(0.25)  # used to spin forever
+    assert bg._frame_index in range(3)

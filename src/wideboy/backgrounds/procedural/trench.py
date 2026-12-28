@@ -140,7 +140,7 @@ class _TrenchEffect(Effect):
             self._stars.append(
                 (
                     int(rng.randint(0, w)),
-                    int(rng.randint(0, max(1, horizon + 6))),
+                    int(rng.randint(0, max(1, min(h, horizon + 6)))),
                     float(rng.uniform(0.35, 1.0)),
                     float(rng.uniform(0.0, math.tau)),
                 )
