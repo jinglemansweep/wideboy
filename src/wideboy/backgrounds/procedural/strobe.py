@@ -20,22 +20,20 @@ _ROWS = (
 class _StrobeEffect(Effect):
     """The strobe dots on a turntable platter's edge, lit by its pitch lamp.
 
-    Four rows of raised dots ring a brushed-metal platter seen side-on, so
-    they bunch up and narrow towards the ends as the cylinder turns away. A
-    lamp washes them in palette colour from below. As the pitch drifts one
-    row locks still while the others creep forwards or back. Every so often
-    the DJ takes over: a scratch rocks the platter back and forth, or a brake
-    and restart, with the dots smearing into streaks while it spins off-lock.
+    Four rows of dots ring a platter seen side-on against the dark, so they
+    bunch up and narrow towards the ends as the cylinder turns away. A lamp
+    washes them in palette colour from below. One row locks still while the
+    others creep forwards or back; every so often the pitch glides smoothly
+    to a new setting, and a different row settles or the creep changes pace.
     """
 
     name = "strobe"
     default_palette = "mono"
     tags = ("retro", "geometric", "linear")
-    capture_at = 5.0  # before the first DJ move, for the README screenshot
-
     _DRIFT = 0.055  # rad/s of apparent drift per unit of pitch error
-    _BEAT_MIN = 9.0
-    _BEAT_MAX = 15.0
+    _GLIDE_MIN = 10.0  # seconds between pitch changes
+    _GLIDE_MAX = 20.0
+    _PITCH_MAX = 1.2
 
     def __init__(self) -> None:
         self._w = 0
@@ -56,12 +54,9 @@ class _StrobeEffect(Effect):
         self._theta = np.arcsin(s)  # surface angle under each column
         self._cos = np.cos(self._theta).astype(np.float32)
         self._phase = rng.uniform(0, math.tau, len(_ROWS))
-        self._pitch = 0.0
-        self._pitch_t = rng.uniform(0, 100)
-        self._spin = np.zeros(len(_ROWS))  # extra rotation from DJ moves (rad/s)
-        self._beat = None  # ("scratch" | "brake", t)
-        self._next_beat = rng.uniform(6.0, 9.0)
-        self._blur = 0.0
+        self._pitch = self._pitch_from = self._pitch_to = 0.4
+        self._glide = None  # (elapsed, duration) while the pitch is moving
+        self._next_glide = rng.uniform(5.0, 8.0)
         self._bands = []
         for fy, r, n, _drift in _ROWS:
             rad = max(1.0, r * sy)
@@ -77,38 +72,28 @@ class _StrobeEffect(Effect):
 
     def _step(self, dt: float) -> None:
         self._time += dt
-        # The pitch slider wanders slowly around zero
-        self._pitch_t += dt
-        pt = self._pitch_t
-        self._pitch = 0.9 * math.sin(pt * 0.13) + 0.35 * math.sin(pt * 0.37 + 1.0)
-
-        extra = 0.0
-        if self._beat is not None:
-            kind, bt = self._beat
-            bt += dt
-            if kind == "scratch" and bt < 2.0:
-                extra = 2.6 * math.sin(bt * math.tau * 2.2) * math.sin(math.pi * bt / 2.0)
-            elif kind == "brake" and bt < 3.0:
-                if bt < 0.9:  # stops dead, then motor drags it back up to speed
-                    extra = -1.6 * (bt / 0.9) ** 0.6
-                elif bt < 1.4:
-                    extra = -1.6
-                else:
-                    extra = -1.6 * (1.0 - (bt - 1.4) / 1.6) ** 1.6
-            else:
-                self._beat = None
-            if self._beat is not None:
-                self._beat = (kind, bt)
-        self._next_beat -= dt
-        if self._next_beat <= 0 and self._beat is None:
-            self._next_beat = self._rng.uniform(self._BEAT_MIN, self._BEAT_MAX)
-            self._beat = ("scratch" if self._rng.random_sample() < 0.6 else "brake", 0.0)
+        rng = self._rng
+        # Every so often the pitch slider glides smoothly to a new setting
+        self._next_glide -= dt
+        if self._glide is None and self._next_glide <= 0:
+            self._next_glide = rng.uniform(self._GLIDE_MIN, self._GLIDE_MAX)
+            self._pitch_from = self._pitch
+            target = rng.uniform(-self._PITCH_MAX, self._PITCH_MAX)
+            if abs(target - self._pitch) < 0.4:  # make each change noticeable
+                target = -target if abs(target) > 0.3 else target + 0.6
+            self._pitch_to = max(-self._PITCH_MAX, min(self._PITCH_MAX, target))
+            self._glide = (0.0, rng.uniform(3.0, 5.0))
+        if self._glide is not None:
+            el, dur = self._glide
+            el += dt
+            q = min(1.0, el / dur)
+            ease = 0.5 - 0.5 * math.cos(math.pi * q)
+            self._pitch = self._pitch_from + (self._pitch_to - self._pitch_from) * ease
+            self._glide = None if q >= 1.0 else (el, dur)
 
         for i, (_fy, _r, _n, drift) in enumerate(_ROWS):
-            # Off-lock rows drift with pitch; any real spin moves every row
-            self._spin[i] = drift * self._pitch * self._DRIFT * 10.0 + extra
-            self._phase[i] = (self._phase[i] + self._spin[i] * dt) % math.tau
-        self._blur = abs(extra)
+            spin = drift * self._pitch * self._DRIFT * 10.0
+            self._phase[i] = (self._phase[i] + spin * dt) % math.tau
 
     # --------------------------------------------------------------- palette
 
@@ -131,16 +116,10 @@ class _StrobeEffect(Effect):
         x = np.arange(w, dtype=np.float32)
         self._lamp = (0.18 + 0.82 * np.exp(-(((x - w * 0.42) / (w * 0.2)) ** 2))).astype(np.float32)
         lamp_col = mix((255, 104, 36), acc * 0.7 + sec * 0.3)  # the orange pitch lamp, tinted
-        # Brushed metal: dark, lit by the lamp and by how squarely it faces us
-        y = np.arange(h, dtype=np.float32)
-        brushed = 0.85 + 0.15 * np.sin(y * 2.7)[:, None] * np.sin(y * 0.9 + 1)[:, None]
-        metal = mix((22, 22, 24), dim)
-        face = (self._cos**1.5)[None, :] * (0.35 + 0.65 * self._lamp[None, :])
+        # Plain dark background
         bg = np.empty((3, h, w), dtype=np.float32)
         for c in range(3):
-            bg[c] = metal[c] * brushed * (0.4 + 0.6 * face) + lamp_col[c] * 0.08 * face
-        # Lip of the platter top catches the lamp
-        bg[:, 0] += (lamp_col * 0.35)[:, None] * (self._lamp * self._cos)[None, :]
+            bg[c] = dim[c] * 0.12 + 3.0
         self._bg = bg
         self._dot_col = (lamp_col * 1.4).astype(np.float32)
         self._spec_col = (hi * 0.6 + pri * 0.1).astype(np.float32)
@@ -161,8 +140,6 @@ class _StrobeEffect(Effect):
 
         out = self._bg.copy()
         R, cosv, lamp = self._R, self._cos, self._lamp
-        # Under fast spin the dots smear sideways into streaks
-        smear = min(14.0, self._blur * R * (1.0 / 30.0) * 0.5)
         for (y0, y1, dy, rad, n), ph in zip(self._bands, self._phase):
             if y1 <= y0:
                 continue
@@ -170,9 +147,9 @@ class _StrobeEffect(Effect):
             u = (self._theta - ph) / step
             frac = u - np.floor(u) - 0.5
             dx = (frac * step * R * cosv).astype(np.float32)  # px from the nearest dot along x
-            dxs = np.maximum(0.0, np.abs(dx) - smear * cosv) / np.maximum(cosv, 0.15)
+            dxs = np.abs(dx) / np.maximum(cosv, 0.15)
             r = np.sqrt(dxs[None, :] ** 2 + dy * dy)
-            dot = np.clip(rad + 0.5 - r, 0.0, 1.0) * (1.0 - 0.45 * min(1.0, smear / 8.0))
+            dot = np.clip(rad + 0.5 - r, 0.0, 1.0)
             # Raised bump: brighter on the lamp-facing (lower) side, with a glint
             shade = 0.65 + 0.35 * np.clip(dy / rad, -1, 1)
             glint = np.exp(
