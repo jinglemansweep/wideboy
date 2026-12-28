@@ -68,7 +68,7 @@ A city skyline at night, scrolling past in three layers of depth. Far towers fad
 
 ![conveyor](docs/screenshots/conveyor.png)
 
-Scrolling conveyor belt. Tags: `linear`, `retro`. Palette: `neon`.
+A night shift on a little factory production line. The belt moves each part one station along, then pauses while every station works at once. A hopper drops a blank, and a press slams down and stamps it into a gear, a tin, a toy duck, a ball or a robot in a burst of sparks. A booth sprays it with paint, it glows under a drying lamp, and a laser scanner sweeps it while a stack light shows green or red. Rejects drop through a trapdoor into a bin under a spinning red beacon. An overhead gantry picks the good parts off the end and packs them into a crate, and a full crate is lidded and slides away for an empty one. Tags: `linear`, `retro`. Palette: `neon`.
 
 ### Crackers
 
