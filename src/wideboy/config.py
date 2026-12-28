@@ -173,6 +173,10 @@ class Settings(BaseSettings):
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     result = base.copy()
     for key, value in override.items():
+        # An empty section heading (``defaults:`` with nothing under it) is
+        # YAML null: treat it as "no overrides", not as a value.
+        if value is None and (key not in result or isinstance(result[key], dict)):
+            continue
         if key in result and isinstance(result[key], dict) and isinstance(value, dict):
             result[key] = _deep_merge(result[key], value)
         else:

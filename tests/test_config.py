@@ -98,3 +98,30 @@ def test_committed_settings_file_is_valid():
 
     s = load_settings(base_dir=Path(__file__).parent.parent, settings_files=["settings.yml"])
     assert s == Settings()
+
+
+def test_empty_sections_ignored(tmp_path):
+    (tmp_path / "settings.yml").write_text("defaults:\n  tag: retro\nmqtt:\n")
+    (tmp_path / "settings.local.yml").write_text("defaults:\nlayout:\neffect_tags:\n")
+    s = load_settings(
+        base_dir=tmp_path,
+        settings_files=["settings.yml", "settings.local.yml"],
+    )
+    assert s.defaults.tag == "retro"  # an empty heading doesn't wipe the section
+    assert s.mqtt.enabled is False
+    assert s.layout.clock_side == "right"
+    assert s.effect_tags == {}
+
+
+def test_null_value_still_overrides(tmp_path):
+    (tmp_path / "settings.yml").write_text(
+        "display:\n  matrix:\n    driver:\n      panel_type: FM6126A\n"
+    )
+    (tmp_path / "settings.local.yml").write_text(
+        "display:\n  matrix:\n    driver:\n      panel_type:\n"
+    )
+    s = load_settings(
+        base_dir=tmp_path,
+        settings_files=["settings.yml", "settings.local.yml"],
+    )
+    assert s.display.matrix.driver.panel_type is None

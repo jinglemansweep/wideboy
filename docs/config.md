@@ -9,7 +9,8 @@ Settings are merged in this order, with later sources overriding earlier ones:
 3. `secrets.yml`: credentials (gitignored)
 4. `WIDEBOY_*` env vars, nested via `__`, for example `WIDEBOY_GENERAL__FPS=20` or `WIDEBOY_DEFAULTS__TAG=festive`
 
-YAML files are deep-merged, so an override file only needs the keys it changes.
+YAML files are deep-merged, so an override file only needs the keys it changes. A section
+heading with nothing under it (for example a leftover `defaults:`) is ignored.
 Unknown keys are an error: a typo or an outdated key stops startup with a
 validation message naming it.
 
