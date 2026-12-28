@@ -48,7 +48,7 @@ class _WavesEffect(Effect):
         self._rng = np.random.RandomState(7)
         k = self._N_WAVES
 
-        self._yh = max(2, int(round(h * self._HORIZON)))
+        self._yh = max(1, min(h - 1, int(round(h * self._HORIZON))))
         self._X = np.arange(w, dtype=np.float32)
         # Per-pixel work only covers the sea window below the horizon
         self._y0 = max(0, self._yh - 2)
@@ -68,7 +68,7 @@ class _WavesEffect(Effect):
         self._mx = int(w * 0.64)
         self._my = max(1, int(self._yh * 0.42))
         self._mr = max(1.5, self._yh * 0.17)
-        gy, gx, gw = [], [], []
+        gy, gx, gw = [np.zeros(0)], [np.zeros(0)], [np.zeros(0)]
         for y in range(self._yh, h):
             depth = y - self._yh
             half = 2.0 + depth * 1.4
