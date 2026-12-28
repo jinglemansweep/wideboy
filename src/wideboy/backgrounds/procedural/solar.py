@@ -37,8 +37,8 @@ class _SolarEffect(Effect):
     dark disc in transit. Jupiter's bands and red spot turn, Saturn wears its
     rings, Earth shows continents, ice and drifting cloud, and moons circle
     Earth and Jupiter. The Sun's surface boils under a slowly turning corona,
-    flaring now and then. An asteroid belt drifts between Mars and Jupiter
-    against the Milky Way, and every so often a comet swings round the Sun
+    flaring now and then. An asteroid belt drifts between Mars and Jupiter,
+    and every so often a comet swings round the Sun
     with its tails streaming away from it.
     """
 
@@ -136,9 +136,7 @@ class _SolarEffect(Effect):
             return
         self._bg_key = key
         h, w = self._h, self._w
-        rng = np.random.RandomState(99)
         dim = np.array(palette.dim, dtype=np.float32)
-        pri = np.array(palette.primary, dtype=np.float32)
         sec = np.array(palette.secondary, dtype=np.float32)
         acc = np.array(palette.accent, dtype=np.float32)
         hi = np.array(palette.highlight, dtype=np.float32)
@@ -147,17 +145,8 @@ class _SolarEffect(Effect):
             return np.array(base, dtype=np.float32) * (1 - f) + col * f
 
         self._mix = mix
-        X = np.arange(w, dtype=np.float32)[None, :]
-        Y = np.arange(h, dtype=np.float32)[:, None]
         space = mix((3, 3, 8), dim, 0.4)
         bg = np.broadcast_to(space, (h, w, 3)).copy()
-        # Milky Way: a faint dusty band across the sky
-        band = np.exp(-((((Y - h * 0.5) - (X - w * 0.5) * 0.06) / (h * 0.28)) ** 2))
-        dust = rng.random_sample((h // 2 + 1, w // 2 + 1)).astype(np.float32)
-        dust = box_blur(box_blur(dust, 2), 2)
-        dust = np.repeat(np.repeat(dust, 2, 0), 2, 1)[:h, :w]
-        mw = band * (0.45 + 0.5 * (dust - dust.mean()) * 4) * 0.7
-        bg += np.clip(mw, 0, None)[..., None] * mix((26, 22, 34), sec * 0.5 + pri * 0.5, 0.3)
         # Orbits as faint dotted ellipses
         orbit = mix((22, 24, 34), hi, 0.12)
         for _, au, *_ in _PLANETS:
