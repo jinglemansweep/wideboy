@@ -530,7 +530,7 @@ class _ConveyorEffect(Effect):
         self._draw_stations(frame)
         self._draw_crate(frame, back=False)
         self._draw_particles(frame)
-        if self._shake > 0 and h > 4:
+        if self._shake > 0 and self.shake_enabled and h > 4:
             k = int(round(self._shake * 2 * math.sin(self._clock * 80)))
             if k:
                 frame = np.roll(frame, k, axis=0)

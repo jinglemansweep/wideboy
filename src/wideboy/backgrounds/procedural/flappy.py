@@ -478,7 +478,7 @@ class _FlappyEffect(Effect):
         self._draw_score(frame)
         if self._state == _FADE:
             frame *= max(0.0, 1.0 - self._state_t / 0.8)
-        if self._shake > 0:
+        if self._shake > 0 and self.shake_enabled:
             d = int(round(self._shake * 2 * self._s * math.sin(self._time * 70)))
             if d:
                 frame = np.roll(frame, d, axis=0)

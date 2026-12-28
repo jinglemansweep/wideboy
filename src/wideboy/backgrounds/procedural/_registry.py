@@ -97,6 +97,11 @@ EFFECTS = {
 _EXTRA_TAGS: dict[str, set[str]] = {}
 
 
+def set_shake(on: bool) -> None:
+    """Allow or suppress whole-frame screen shake in every effect."""
+    Effect.shake_enabled = bool(on)
+
+
 def set_extra_tags(extra: dict[str, list[str]]) -> None:
     _EXTRA_TAGS.clear()
     for name, tags in extra.items():
@@ -197,6 +202,9 @@ class ProceduralBackground(Background):
 
     def set_speed(self, speed: float) -> None:
         self._speed = max(SPEED_MIN, min(SPEED_MAX, float(speed)))
+
+    def set_shake(self, on: bool) -> None:
+        set_shake(on)
 
     def set_palette(self, name: str | None) -> bool:
         if not self._resolver:

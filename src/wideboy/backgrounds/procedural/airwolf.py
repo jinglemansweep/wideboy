@@ -1062,7 +1062,7 @@ class _AirwolfEffect(Effect):
         if self._flash > 0.02:
             frame += np.array([255, 190, 120], dtype=np.float32) * (self._flash * 0.3)
 
-        if self._shake > 0.3:
+        if self._shake > 0.3 and self.shake_enabled:
             amp = int(round(self._shake))
             dx = int(self._rng.randint(-amp, amp + 1))
             dy = int(self._rng.randint(-amp, amp + 1)) // 2

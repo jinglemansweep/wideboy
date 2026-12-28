@@ -552,7 +552,7 @@ class _BreakoutEffect(Effect):
         self._draw_balls(frame)
         if self._flash > 0:
             frame += self._flash * 0.25 * self._ramp[0]
-        if self._shake > 0 and w > 4:
+        if self._shake > 0 and self.shake_enabled and w > 4:
             k = int(round(self._shake * 4 * math.sin(self._time * 70)))
             if k:
                 frame = np.roll(frame, k, axis=1)

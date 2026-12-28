@@ -291,3 +291,12 @@ def test_interval_entity(svc):
     assert MqttHassService._decode("interval", "30") == {"interval": 30.0}
     svc._ctrl.apply("interval", 30)
     assert svc._encode_state("interval") == "30"
+
+
+def test_shake_switch_entity(svc):
+    by_id = {e.object_id: svc._discovery_payload(e) for e in svc._entities}
+    assert by_id["shake"]["command_topic"] == "test_display/shake/set"
+    assert MqttHassService._decode("shake", "on") == {"shake": True}
+    with pytest.raises(ValueError):
+        MqttHassService._decode("shake", "maybe")
+    assert svc._encode_state("shake") == "OFF"

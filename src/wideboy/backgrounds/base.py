@@ -67,3 +67,6 @@ class Background(abc.ABC):
 
     def set_interval(self, seconds: float) -> None:
         """Seconds between rotations; only rotating backgrounds use it."""
+
+    def set_shake(self, on: bool) -> None:
+        """Allow screen shake; only procedural effects use it."""

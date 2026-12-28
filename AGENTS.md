@@ -81,7 +81,7 @@ Only `settings.yml` is committed and it lists every key with its default (`tests
 
 ## Runtime controls
 
-Everything HA controls over MQTT is a *control* (`CONTROL_NAMES` in `core/controller.py`): `scene`, `occasions`, `tag`, `effect`, `palette`, `speed`, `interval`, `power`, `brightness`, `fg_brightness`. Startup values come from the `defaults:` settings section (`ControlsConfig`); retained MQTT state overrides them on startup.
+Everything HA controls over MQTT is a *control* (`CONTROL_NAMES` in `core/controller.py`): `scene`, `occasions`, `tag`, `effect`, `palette`, `speed`, `interval`, `shake`, `power`, `brightness`, `fg_brightness`. Startup values come from the `defaults:` settings section (`ControlsConfig`); retained MQTT state overrides them on startup.
 
 - Change state only via `DisplayController.apply()`; it validates and returns the set of controls that changed.
 - MQTT callbacks run on paho's thread and only enqueue; `MqttHassService.drain_commands()` applies them on the main thread each frame.

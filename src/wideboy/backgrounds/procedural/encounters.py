@@ -543,7 +543,7 @@ class _EncountersEffect(Effect):
 
         if self._flash > 0.02:
             frame += _WHITE * (self._flash * 0.35)
-        if self._shake > 0 and int(tm * 30) % 2:
+        if self._shake > 0 and self.shake_enabled and int(tm * 30) % 2:
             frame[:-1] = frame[1:].copy()
 
         return np.clip(frame, 0, 255).astype(np.uint8)

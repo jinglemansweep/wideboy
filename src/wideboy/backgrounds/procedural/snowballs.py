@@ -674,7 +674,7 @@ class _SnowballsEffect(Effect):
         self._draw_particles(frame)
         self._draw_flakes(frame, near=True)
 
-        if self._shake > 0.3:
+        if self._shake > 0.3 and self.shake_enabled:
             amp = int(round(self._shake))
             frame = np.roll(frame, int(self._rng.randint(-amp, amp + 1)), axis=1)
         return np.clip(frame, 0, 255).astype(np.uint8)

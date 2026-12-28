@@ -265,3 +265,15 @@ def test_interval_clamped_and_applied(scenes):
     ctrl.apply("interval", 99999)
     assert ctrl.controls.interval == 3600
     assert ctrl.apply("interval", "soon") == set()
+
+
+def test_shake_switch_reaches_effects(scenes):
+    from wideboy.backgrounds.procedural import Effect
+
+    ctrl = _controller(scenes)
+    assert ctrl.controls.shake is False
+    assert Effect.shake_enabled is False
+    assert ctrl.apply("shake", "ON") == {"shake"}
+    assert Effect.shake_enabled is True
+    assert ctrl.apply("shake", False) == {"shake"}
+    assert Effect.shake_enabled is False

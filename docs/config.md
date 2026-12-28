@@ -68,6 +68,7 @@ defaults:
   palette: auto        # auto = each effect's default palette
   speed: 1.0           # animation speed multiplier, 0.1-5.0
   interval: 60         # seconds between effect rotations, 5-3600
+  shake: false         # screen shake on impacts in effects that have it
 ```
 
 When MQTT is enabled, wideboy reads its own retained state topics back from the
@@ -481,6 +482,7 @@ When MQTT is enabled, wideboy publishes Home Assistant discovery entities:
 | `fg_brightness` | Number | `fg_brightness` | Widget brightness (0-100%) |
 | `speed` | Number | `speed` | Animation speed multiplier (0.1-5.0) |
 | `interval` | Number | `interval` | Seconds between effect rotations (5-3600, default 60) |
+| `shake` | Switch | `shake` | Screen shake on impacts (airwolf, breakout, conveyor, encounters, flappy, snowballs); off by default |
 | `scene` | Select | `scene` | Switch scene file |
 | `effect` | Select | `effect` | Pin an effect from the scene, or `auto` to rotate |
 | `tag` | Select | `tag` | Rotate only effects with this tag, or `all` |
