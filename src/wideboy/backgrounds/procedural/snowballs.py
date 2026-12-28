@@ -101,7 +101,7 @@ class _SnowballsEffect(Effect):
         self._fort_max = np.zeros(w, dtype=np.float32)
         fw = max(6, int(w * 0.06))
         self._forts = []
-        for team, x0 in ((0, int(w * 0.11)), (1, int(w * 0.89) - fw)):
+        for x0 in (int(w * 0.11), int(w * 0.89) - fw):
             x0 = max(0, x0)
             x1 = min(w, x0 + fw)
             cols = np.arange(x0, x1)

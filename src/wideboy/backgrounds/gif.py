@@ -20,6 +20,9 @@ class GifBackground(Background):
         self._frames: list[pygame.Surface] = []
         self._durations: list[float] = []
         self._frame_index = 0
+        # Frames scaled to the target size, built lazily as they are shown.
+        self._scaled: dict[int, pygame.Surface] = {}
+        self._scaled_size: tuple[int, int] | None = None
         self._elapsed = 0.0
         path = (settings or {}).get("path")
         if path:
@@ -51,6 +54,13 @@ class GifBackground(Background):
     def render(self, surface: pygame.Surface) -> None:
         if not self._frames:
             return
-        frame = self._frames[self._frame_index]
-        scaled = pygame.transform.smoothscale(frame, surface.get_size())
+        size = surface.get_size()
+        if size != self._scaled_size:
+            self._scaled.clear()
+            self._scaled_size = size
+        i = self._frame_index
+        scaled = self._scaled.get(i)
+        if scaled is None:
+            scaled = pygame.transform.smoothscale(self._frames[i], size)
+            self._scaled[i] = scaled
         surface.blit(scaled, (0, 0))

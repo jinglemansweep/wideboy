@@ -68,15 +68,6 @@ class Palette:
             dim=_lerp_color(a.dim, b.dim, t),
         )
 
-    def sample(self, t: float) -> Color:
-        t = max(0.0, min(1.0, t))
-        stops = [self.dim, self.primary, self.accent, self.secondary, self.highlight]
-        idx = t * (len(stops) - 1)
-        lo = int(idx)
-        hi = min(lo + 1, len(stops) - 1)
-        frac = idx - lo
-        return _lerp_color(stops[lo], stops[hi], frac)
-
 
 def _lerp_color(a: Color, b: Color, t: float) -> Color:
     return (

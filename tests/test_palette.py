@@ -31,20 +31,6 @@ def test_palette_lerp():
     assert mid.primary == (50.0, 100.0, 25.0)
 
 
-def test_palette_sample():
-    p = Palette(
-        primary=(100, 0, 0),
-        secondary=(0, 100, 0),
-        accent=(0, 0, 100),
-        highlight=(255, 255, 255),
-        dim=(0, 0, 0),
-    )
-    start = p.sample(0.0)
-    assert start == (0.0, 0.0, 0.0)
-    end = p.sample(1.0)
-    assert end == (255.0, 255.0, 255.0)
-
-
 def test_rule_matches_after():
     rule = PaletteRule(after=time(21, 0), palette="muted")
     assert rule.matches(time(22, 0))

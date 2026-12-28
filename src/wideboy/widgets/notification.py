@@ -14,7 +14,6 @@ _DEFAULTS = {
     "color_fg": [255, 255, 255, 255],
     "color_outline": [0, 0, 0, 255],
     "color_bar": [0, 0, 0, 180],
-    "duration": 30.0,
     "scroll_speed": 60.0,
     "bar_height": 18,
     "clock_margin": 128,  # space kept clear for the clock
@@ -59,14 +58,10 @@ class NotificationOverlay(Widget):
         )
 
     def update(self, dt: float) -> None:
+        # Read-only: DisplayController.expire_notification() clears it.
         notification = self._state.notification
-        if notification is None:
-            self.visible = False
-            return
-
         now = time.monotonic()
-        if now >= notification["expire_time"]:
-            self._state.notification = None
+        if notification is None or now >= notification["expire_time"]:
             self._current_text = None
             self._text_surface = None
             self.visible = False

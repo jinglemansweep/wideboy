@@ -43,7 +43,7 @@ src/wideboy/
   render/
     palette.py             # Palette model + PaletteClock for palette cycling
     text.py                # Bitmap font rendering
-    icons.py               # Material Design Icons rendering
+    icons.py               # Icon glyph rendering (Font Awesome solid)
     anim.py                # Easing helpers (tile grid animations)
     brightness.py          # Background/foreground brightness levels
     image.py               # Image loading and scaling

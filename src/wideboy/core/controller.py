@@ -401,3 +401,9 @@ class DisplayController:
             "expire_time": now + duration,
         }
         logger.info("Notification: %s", text[:100])
+
+    def expire_notification(self, now: float | None = None) -> None:
+        """Drop the notification once its time is up. Call once per frame."""
+        n = self.state.notification
+        if n is not None and (time.monotonic() if now is None else now) >= n["expire_time"]:
+            self.state.notification = None

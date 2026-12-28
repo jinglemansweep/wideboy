@@ -194,7 +194,7 @@ def test_composite_lock_effect():
     composite = CompositeBackground(backgrounds=bgs, conditions=[None, None, None])
     assert composite._current_index == 0
 
-    composite.lock_effect("aurora")
+    composite.set_effect("aurora")
     assert composite._current_index == 1
     assert composite.locked is True
 
@@ -204,9 +204,9 @@ def test_composite_unlock():
 
     bgs = [DummyBg("plasma"), DummyBg("aurora")]
     composite = CompositeBackground(backgrounds=bgs, conditions=[None, None])
-    composite.lock_effect("aurora")
+    composite.set_effect("aurora")
     assert composite.locked is True
-    composite.unlock()
+    composite.set_effect(None)
     assert composite.locked is False
 
 

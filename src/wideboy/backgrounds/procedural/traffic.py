@@ -486,7 +486,7 @@ class _TrafficEffect(Effect):
         # Headlight beams first, then bodies, then lamps on top
         for c, x0, y0, L, Wd, _col, _a in placed:
             self._draw_beam(frame, c, x0, y0, L, Wd)
-        for c, x0, y0, L, Wd, col, a in placed:
+        for _c, x0, y0, _L, _Wd, col, a in placed:
             self._blit(frame, col, a, x0, y0)
         tm = self._time
         for c, x0, y0, L, Wd, _col, _a in placed:

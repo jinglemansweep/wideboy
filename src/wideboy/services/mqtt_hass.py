@@ -142,6 +142,13 @@ CONTROL_ENTITY = {
 LEGACY_ENTITIES = (("number", "effect_speed"),)
 
 
+def _decode_switch(payload: str) -> bool:
+    state = payload.strip().upper()
+    if state not in ("ON", "OFF"):
+        raise ValueError("switch payload must be ON or OFF")
+    return state == "ON"
+
+
 class MqttHassService:
     RESTORE_WINDOW = 1.5  # seconds to collect retained state after connecting
 
@@ -347,15 +354,9 @@ class MqttHassService:
         if object_id in ("scene", "effect", "tag", "palette"):
             return {object_id: payload.strip()}
         if object_id in ("shake", "flash"):
-            state = payload.strip().upper()
-            if state not in ("ON", "OFF"):
-                raise ValueError("switch payload must be ON or OFF")
-            return {object_id: state == "ON"}
+            return {object_id: _decode_switch(payload)}
         if object_id.startswith(OCCASION_PREFIX):
-            state = payload.strip().upper()
-            if state not in ("ON", "OFF"):
-                raise ValueError("switch payload must be ON or OFF")
-            return {"occasions": {object_id[len(OCCASION_PREFIX) :]: state == "ON"}}
+            return {"occasions": {object_id[len(OCCASION_PREFIX) :]: _decode_switch(payload)}}
         return {}
 
     def _handle_command(self, object_id: str, payload: str) -> None:

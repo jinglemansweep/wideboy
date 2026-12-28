@@ -127,8 +127,8 @@ def box_blur(a: np.ndarray, r: int) -> np.ndarray:
     for axis in (0, 1):
         n = a.shape[axis]
 
-        def sl(lo: int | None, hi: int | None, axis: int = axis) -> tuple:
-            s = [slice(None)] * a.ndim
+        def sl(lo: int | None, hi: int | None, axis: int = axis, ndim: int = a.ndim) -> tuple:
+            s = [slice(None)] * ndim
             s[axis] = slice(lo, hi)
             return tuple(s)
 

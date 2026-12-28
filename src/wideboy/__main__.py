@@ -20,6 +20,7 @@ os.environ["SDL_VIDEO_CENTERED"] = "1"
 
 logger = logging.getLogger(__name__)
 
+_MAX_FRAME_DT = 0.25  # seconds; longest step one frame may advance animations
 _ERROR_LOG_INTERVAL = 60.0  # seconds between logged tracebacks from one source
 _last_error: dict[str, float] = {}
 
@@ -112,6 +113,7 @@ def _render_frame(
     screen: pygame.Surface, controller: DisplayController, ha_service: Any, dt: float
 ) -> None:
     state = controller.state
+    controller.expire_notification()
     screen.fill((0, 0, 0))
     if not state.power:
         return
@@ -162,6 +164,7 @@ async def run_loop(
     stop_event: asyncio.Event,
 ) -> None:
     frame_time = 1.0 / settings.general.fps
+    last = time.monotonic() - frame_time
 
     while not stop_event.is_set():
         for event in pygame.event.get():
@@ -171,6 +174,10 @@ async def run_loop(
                 return
 
         frame_start = time.monotonic()
+        # Real elapsed time, so animations keep pace when frames run long;
+        # capped so a stall (or a suspended process) doesn't jump ahead.
+        dt = min(_MAX_FRAME_DT, max(0.0, frame_start - last))
+        last = frame_start
 
         if mqtt_service:
             mqtt_service.drain_commands()
@@ -180,7 +187,7 @@ async def run_loop(
 
             draw_test_pattern(screen, settings.display.matrix.remap.output_order)
         else:
-            _render_frame(screen, controller, ha_service, frame_time)
+            _render_frame(screen, controller, ha_service, dt)
 
         display.present(screen)
 

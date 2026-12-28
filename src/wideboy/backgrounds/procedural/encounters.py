@@ -501,7 +501,7 @@ class _EncountersEffect(Effect):
         for c in range(3):
             frame[gr, :, c] += self._glow_prof * e_glow[c]
             frame[hr, :, c] += self._haze_prof * e_haze[c]
-        for b, (rows, cols, gxs, profs) in enumerate(self._cell_light):
+        for rows, cols, gxs, profs in self._cell_light:
             region = frame[rows, cols]
             for row in range(2):
                 v = self._board_val[row ^ 1]

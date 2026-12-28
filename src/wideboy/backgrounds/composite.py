@@ -115,12 +115,6 @@ class CompositeBackground(Background):
                 return True
         return False
 
-    def lock_effect(self, name: str) -> bool:
-        return self.set_effect(name)
-
-    def unlock(self) -> None:
-        self.set_effect(None)
-
     def set_tag(self, tag: str | None) -> bool:
         if tag:
             tag_ok = [tag in bg.effect_tags() for bg in self._backgrounds]

@@ -15,6 +15,7 @@ class ImageBackground(Background):
     def __init__(self, settings: dict[str, Any] | None = None) -> None:
         super().__init__(settings)
         self._image: pygame.Surface | None = None
+        self._scaled: pygame.Surface | None = None
         path = (settings or {}).get("path")
         if path:
             self._load(path)
@@ -26,6 +27,9 @@ class ImageBackground(Background):
             logger.exception("Failed to load background image: %s", path)
 
     def render(self, surface: pygame.Surface) -> None:
-        if self._image is not None:
-            scaled = pygame.transform.smoothscale(self._image, surface.get_size())
-            surface.blit(scaled, (0, 0))
+        if self._image is None:
+            return
+        size = surface.get_size()
+        if self._scaled is None or self._scaled.get_size() != size:
+            self._scaled = pygame.transform.smoothscale(self._image, size)
+        surface.blit(self._scaled, (0, 0))

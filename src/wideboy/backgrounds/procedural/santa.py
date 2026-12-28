@@ -779,7 +779,7 @@ class _SantaEffect(Effect):
 
         # Reins first, so the animals draw over them
         prev = hand
-        for i, (dx, dy) in enumerate(positions):
+        for dx, dy in positions:
             hx = int(round(dx)) + _DEER_HARNESS[0]
             hy = int(round(dy)) + _DEER_HARNESS[1]
             draw_line(frame, prev[0], prev[1], hx - 7, hy, rein, self._w, self._h)

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import functools
 import inspect
 import logging
 import math
@@ -11,10 +10,10 @@ from typing import Any
 import pygame
 
 from ..core.anchor import resolve_position
-from ..core.layer import Layer
 from ..render.anim import approach, ease_out_cubic
 from ..render.icons import render_icon
-from ..render.text import render_text
+from ..render.text import get_font, render_text
+from .base import Widget
 
 logger = logging.getLogger(__name__)
 
@@ -94,11 +93,6 @@ def _parse_when(raw: str | None) -> float | None:
 def _days_until(timestamp: float, today: date | None = None) -> int:
     """Calendar days from today to ``timestamp``: 0 today, negative once passed."""
     return (date.fromtimestamp(timestamp) - (today or date.today())).days
-
-
-@functools.cache
-def _font(size: int) -> pygame.font.Font:
-    return pygame.font.Font(LABEL_FONT, size)
 
 
 def split_value_units(text: str) -> tuple[str, str]:
@@ -334,7 +328,7 @@ class _GroupAnim:
 _Target = tuple[float, float, float]
 
 
-class TileGridWidget(Layer):
+class TileGridWidget(Widget):
     """Home Assistant entity tiles, laid out as compact, animated groups.
 
     Each group is a horizontal run of tiles led by a coloured marker block.
@@ -684,7 +678,8 @@ class TileGridWidget(Layer):
         if units:
             units_surf = render_text(units, LABEL_FONT, UNIT_FONT_SIZE, fg, color_outline=outline)
             # Sit the smaller unit text on the value's baseline.
-            uy = _font(LABEL_FONT_SIZE).get_ascent() - _font(UNIT_FONT_SIZE).get_ascent()
+            uy = get_font(LABEL_FONT, LABEL_FONT_SIZE).get_ascent()
+            uy -= get_font(LABEL_FONT, UNIT_FONT_SIZE).get_ascent()
             vw = value_surf.get_width()
             surf = pygame.Surface(
                 (

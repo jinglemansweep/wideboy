@@ -37,7 +37,9 @@ line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "W"]
+select = ["E", "F", "I", "W", "B"]
+# B027: empty base-class methods are optional hooks; B905: zip(strict=) churn
+ignore = ["B027", "B905"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

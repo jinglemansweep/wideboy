@@ -8,7 +8,7 @@ from typing import Any
 
 import pygame
 
-from ..render.text import render_text
+from ..render.text import get_font, render_text
 from .base import Widget
 
 _DEFAULTS: dict[str, Any] = {
@@ -47,11 +47,6 @@ def _rgba(value: Any) -> tuple[int, ...]:
 
 
 @functools.cache
-def _font(path: str, size: int) -> pygame.font.Font:
-    return pygame.font.Font(path, size)
-
-
-@functools.cache
 def _card_face(
     char: str,
     font: str,
@@ -74,7 +69,7 @@ def _card_face(
         border_top_left_radius=radius,
         border_top_right_radius=radius,
     )
-    f = _font(font, size)
+    f = get_font(font, size)
     glyph = f.render(char, True, color_fg[:3])
     bb = glyph.get_bounding_rect()
     # Centre vertically on the digit height so every card lines up.

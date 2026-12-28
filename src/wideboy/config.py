@@ -131,16 +131,16 @@ class ControlsConfig(_Section):
 
 # YAML data for the settings source below; set by load_settings() for the
 # duration of a single Settings() construction.
-_YAML_DATA: ContextVar[dict[str, Any]] = ContextVar("_YAML_DATA", default={})
+_YAML_DATA: ContextVar[dict[str, Any] | None] = ContextVar("_YAML_DATA", default=None)
 
 
 class _YamlSettingsSource(PydanticBaseSettingsSource):
     def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
-        data = _YAML_DATA.get()
+        data = _YAML_DATA.get() or {}
         return data.get(field_name), field_name, False
 
     def __call__(self) -> dict[str, Any]:
-        return dict(_YAML_DATA.get())
+        return dict(_YAML_DATA.get() or {})
 
 
 class Settings(BaseSettings):
