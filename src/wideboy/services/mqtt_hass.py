@@ -86,6 +86,12 @@ ENTITIES: tuple[EntitySpec, ...] = (
         "Screen Shake",
         {"icon": "mdi:vibrate", "entity_category": "config"},
     ),
+    EntitySpec(
+        "switch",
+        "flash",
+        "Screen Flash",
+        {"icon": "mdi:flash", "entity_category": "config"},
+    ),
     EntitySpec("select", "scene", "Scene", options=DisplayController.available_scenes),
     EntitySpec("select", "effect", "Effect", options=DisplayController.available_effects),
     EntitySpec("select", "tag", "Tag", options=DisplayController.available_tags),
@@ -124,6 +130,7 @@ CONTROL_ENTITY = {
     "speed": "speed",
     "interval": "interval",
     "shake": "shake",
+    "flash": "flash",
     "scene": "scene",
     "effect": "effect",
     "tag": "tag",
@@ -339,11 +346,11 @@ class MqttHassService:
             return {object_id: float(payload)}
         if object_id in ("scene", "effect", "tag", "palette"):
             return {object_id: payload.strip()}
-        if object_id == "shake":
+        if object_id in ("shake", "flash"):
             state = payload.strip().upper()
             if state not in ("ON", "OFF"):
                 raise ValueError("switch payload must be ON or OFF")
-            return {"shake": state == "ON"}
+            return {object_id: state == "ON"}
         if object_id.startswith(OCCASION_PREFIX):
             state = payload.strip().upper()
             if state not in ("ON", "OFF"):
@@ -428,6 +435,8 @@ class MqttHassService:
             return str(c.interval)
         if object_id == "shake":
             return "ON" if c.shake else "OFF"
+        if object_id == "flash":
+            return "ON" if c.flash else "OFF"
         if object_id in ("scene", "effect", "tag", "palette"):
             return str(getattr(c, object_id))
         if object_id == "active_effect":

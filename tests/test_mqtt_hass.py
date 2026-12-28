@@ -300,3 +300,13 @@ def test_shake_switch_entity(svc):
     with pytest.raises(ValueError):
         MqttHassService._decode("shake", "maybe")
     assert svc._encode_state("shake") == "OFF"
+
+
+def test_flash_switch_entity(svc):
+    by_id = {e.object_id: svc._discovery_payload(e) for e in svc._entities}
+    assert by_id["flash"]["command_topic"] == "test_display/flash/set"
+    assert MqttHassService._decode("flash", "ON") == {"flash": True}
+    assert MqttHassService._decode("flash", "off") == {"flash": False}
+    with pytest.raises(ValueError):
+        MqttHassService._decode("flash", "maybe")
+    assert svc._encode_state("flash") == "OFF"

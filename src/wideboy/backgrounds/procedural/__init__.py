@@ -7,6 +7,7 @@ from ._registry import (
     get_effect_tags,
     get_effects_by_tags,
     set_extra_tags,
+    set_flash,
     set_shake,
 )
 
@@ -19,5 +20,6 @@ __all__ = [
     "get_effect_tags",
     "get_effects_by_tags",
     "set_extra_tags",
+    "set_flash",
     "set_shake",
 ]

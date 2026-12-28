@@ -563,7 +563,7 @@ class _BreakoutEffect(Effect):
         self._draw_caps(frame)
         self._draw_paddle(frame)
         self._draw_balls(frame)
-        if self._flash > 0:
+        if self._flash > 0 and self.flash_enabled:
             frame += self._flash * 0.25 * self._ramp[0]
         if self._shake > 0 and self.shake_enabled and w > 4:
             k = int(round(self._shake * 4 * math.sin(self._time * 70)))

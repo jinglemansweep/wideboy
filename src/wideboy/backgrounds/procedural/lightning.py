@@ -261,7 +261,9 @@ class _LightningEffect(Effect):
             lv = self._stroke(b["age"]) if b["age"] >= 0 else 0.0
             levels.append(lv)
             if lv > 0:
-                light += lv * (0.25 + np.exp(-(((X - b["cx"]) / (w * 0.12)) ** 2)))
+                # The 0.25 lifts the whole sky: a full-screen flash, so it's optional
+                base = 0.25 if self.flash_enabled else 0.0
+                light += lv * (base + np.exp(-(((X - b["cx"]) / (w * 0.12)) ** 2)))
         for sx, life, strength in self._sheets:
             p = life / 0.35
             light += strength * math.sin(math.pi * p) * np.exp(-(((X - sx) / (w * 0.08)) ** 2))

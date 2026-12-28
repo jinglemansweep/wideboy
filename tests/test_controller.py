@@ -277,3 +277,16 @@ def test_shake_switch_reaches_effects(scenes):
     assert Effect.shake_enabled is True
     assert ctrl.apply("shake", False) == {"shake"}
     assert Effect.shake_enabled is False
+
+
+def test_flash_switch_reaches_effects(scenes):
+    from wideboy.backgrounds.procedural import Effect
+
+    ctrl = _controller(scenes)
+    assert ctrl.controls.flash is False
+    assert Effect.flash_enabled is False
+    assert ctrl.apply("flash", "ON") == {"flash"}
+    assert Effect.flash_enabled is True
+    assert ctrl.apply("flash", "ON") == set()
+    assert ctrl.apply("flash", False) == {"flash"}
+    assert Effect.flash_enabled is False

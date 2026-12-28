@@ -603,7 +603,7 @@ class _PresentsEffect(Effect):
             self._blit_gift(frame, g)
         self._draw_particles(frame, additive=True)
 
-        if self._flash > 0.02:
+        if self._flash > 0.02 and self.flash_enabled:
             frame += np.array([255, 230, 180], dtype=np.float32) * (self._flash * 0.12)
 
         return np.clip(frame, 0, 255).astype(np.uint8)

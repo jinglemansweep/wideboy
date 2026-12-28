@@ -126,6 +126,7 @@ class ControlsConfig(_Section):
     speed: float = Field(1.0, ge=SPEED_MIN, le=SPEED_MAX)
     interval: int = Field(60, ge=INTERVAL_MIN, le=INTERVAL_MAX)
     shake: bool = False
+    flash: bool = False
 
 
 # YAML data for the settings source below; set by load_settings() for the

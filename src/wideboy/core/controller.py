@@ -1,7 +1,7 @@
 """Runtime display state and the single place it is changed.
 
 Everything Home Assistant can control over MQTT (power, brightness, scene,
-effect, tag, occasions, palette, speed, interval, shake) is a *control*.
+effect, tag, occasions, palette, speed, interval, shake, flash) is a *control*.
 Startup values come from the ``defaults:`` settings section; MQTT (including
 retained state restored on startup) changes them through
 :meth:`DisplayController.apply`. Every change happens on the main thread,
@@ -34,6 +34,7 @@ CONTROL_NAMES = (
     "speed",
     "interval",
     "shake",
+    "flash",
     "power",
     "brightness",
     "fg_brightness",
@@ -185,6 +186,7 @@ class DisplayController:
         bg.set_speed(c.speed)
         bg.set_interval(c.interval)
         bg.set_shake(c.shake)
+        bg.set_flash(c.flash)
         return changed
 
     # -- controls ----------------------------------------------------------
@@ -332,6 +334,15 @@ class DisplayController:
         self.controls.shake = on
         logger.info("Screen shake %s", "on" if on else "off")
         return {"shake"}
+
+    def _set_flash(self, value: Any) -> set[str]:
+        on = _truthy(value)
+        if on == self.controls.flash:
+            return set()
+        self.state.background.set_flash(on)
+        self.controls.flash = on
+        logger.info("Screen flash %s", "on" if on else "off")
+        return {"flash"}
 
     def _set_power(self, value: Any) -> set[str]:
         on = _truthy(value)

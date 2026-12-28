@@ -309,8 +309,9 @@ class _FairyLightsEffect(Effect):
             d = (front["bx"] - self._surge_x) / 28.0
             front["b"] = front["b"] + 1.6 * np.exp(-d * d)
         if self._flash > 0.01:
-            for s in self._strings:
-                s["b"] = np.maximum(s["b"], 1.15 * self._flash)
+            if self.flash_enabled:  # every bulb blinks on together
+                for s in self._strings:
+                    s["b"] = np.maximum(s["b"], 1.15 * self._flash)
             self._flash *= math.exp(-dt * 3.5)
 
         # Faulty bulb: mostly fine, sometimes stutters and fizzes

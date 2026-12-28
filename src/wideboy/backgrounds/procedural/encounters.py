@@ -416,10 +416,14 @@ class _EncountersEffect(Effect):
                 self._haze_boost = 1.0
         elif kind == _FLARE:
             self._flash = 1.0
-            self._pod_val[:] = 1.8
-            self._pod_col[:] = _WHITE
             self._board_val[:] = 1.0
-            self._haze_boost = 1.5
+            if self.flash_enabled:  # the whole ship blazes white
+                self._pod_val[:] = 1.8
+                self._pod_col[:] = _WHITE
+                self._haze_boost = 1.5
+            else:  # without full-screen flashes: every pod lights in its colour
+                self._pod_val[:] = np.maximum(self._pod_val, 1.0)
+                self._haze_boost = max(self._haze_boost, 0.6)
             self._jam = 0.0
             self._hd_life[:] = 0
 
@@ -541,7 +545,7 @@ class _EncountersEffect(Effect):
         core = pod_rgb * 1.4 + _WHITE * np.maximum(0.0, self._pod_val - 0.8)[:, None] * 0.6
         frame[self._core_y, self._core_x] += core[:, None, :] * self._core_w[None, :, None]
 
-        if self._flash > 0.02:
+        if self._flash > 0.02 and self.flash_enabled:
             frame += _WHITE * (self._flash * 0.35)
         if self._shake > 0 and self.shake_enabled and int(tm * 30) % 2:
             frame[:-1] = frame[1:].copy()

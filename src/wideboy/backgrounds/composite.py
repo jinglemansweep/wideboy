@@ -166,6 +166,10 @@ class CompositeBackground(Background):
         for bg in self._backgrounds:
             bg.set_shake(on)
 
+    def set_flash(self, on: bool) -> None:
+        for bg in self._backgrounds:
+            bg.set_flash(on)
+
     def set_interval(self, seconds: float) -> None:
         self._interval = max(1.0, float(seconds))
         self._last_slot = self._slot()

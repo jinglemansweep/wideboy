@@ -1059,7 +1059,7 @@ class _AirwolfEffect(Effect):
         self._draw_particles(frame, additive=True)
         self._draw_rings(frame)
 
-        if self._flash > 0.02:
+        if self._flash > 0.02 and self.flash_enabled:
             frame += np.array([255, 190, 120], dtype=np.float32) * (self._flash * 0.3)
 
         if self._shake > 0.3 and self.shake_enabled:

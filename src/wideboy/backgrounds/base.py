@@ -70,3 +70,6 @@ class Background(abc.ABC):
 
     def set_shake(self, on: bool) -> None:
         """Allow screen shake; only procedural effects use it."""
+
+    def set_flash(self, on: bool) -> None:
+        """Allow full-screen flashes; only procedural effects use them."""

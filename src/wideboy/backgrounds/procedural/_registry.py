@@ -102,6 +102,11 @@ def set_shake(on: bool) -> None:
     Effect.shake_enabled = bool(on)
 
 
+def set_flash(on: bool) -> None:
+    """Allow or suppress whole-frame flashes in every effect."""
+    Effect.flash_enabled = bool(on)
+
+
 def set_extra_tags(extra: dict[str, list[str]]) -> None:
     _EXTRA_TAGS.clear()
     for name, tags in extra.items():
@@ -205,6 +210,9 @@ class ProceduralBackground(Background):
 
     def set_shake(self, on: bool) -> None:
         set_shake(on)
+
+    def set_flash(self, on: bool) -> None:
+        set_flash(on)
 
     def set_palette(self, name: str | None) -> bool:
         if not self._resolver:

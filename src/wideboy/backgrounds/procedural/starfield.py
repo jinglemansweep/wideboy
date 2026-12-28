@@ -259,7 +259,7 @@ class _StarfieldEffect(Effect):
         out = self._bg.copy()
         self._draw_comet(out)
         self._draw_stars(out)
-        if self._flash > 0:
+        if self._flash > 0 and self.flash_enabled:
             for c in range(3):
                 out[c] += self._flash_col[c] * self._flash
         np.clip(out, 0, 255, out=out)
