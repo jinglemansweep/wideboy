@@ -128,8 +128,14 @@ class _EqualizerEffect(Effect):
 
         e = np.zeros_like(f)
         e += kick * 1.05 * np.exp(-(((f - 0.02) / 0.06) ** 2))
-        e += snare * 0.75 * np.exp(-(((f - 0.45) / 0.2) ** 2))
-        e += snare * 0.3 * rng.random_sample(len(f))
+        # The snare splashes noise over every band, so all bars jump together;
+        # with Screen Flash off it stays in the mid bars
+        if self.flash_enabled:
+            e += snare * 0.75 * np.exp(-(((f - 0.45) / 0.2) ** 2))
+            e += snare * 0.3 * rng.random_sample(len(f))
+        else:
+            e += snare * 0.65 * np.exp(-(((f - 0.45) / 0.11) ** 2))
+            e += snare * 0.06 * rng.random_sample(len(f))
         e += (
             hats
             * 0.7
@@ -143,9 +149,11 @@ class _EqualizerEffect(Effect):
         pad = 0.35 + 0.15 * math.sin(beats * 0.4)
         e += gp * pad * np.exp(-(((f - 0.35) / 0.3) ** 2)) * (0.8 + 0.2 * np.sin(f * 40 + beats))
         e += 0.06 * rng.random_sample(len(f)) * (0.3 + 0.7 * p16)
-        # Crash at the start of every section, washing over the top end
+        # Crash at the start of every section, washing over the top end (a
+        # full-panel flash, so only a gentle lift with Screen Flash off)
         since = beats % 32.0
-        e += 0.9 * math.exp(-since * 0.9) * np.clip(f * 1.4 - 0.2, 0, 1)
+        crash = 0.9 if self.flash_enabled else 0.3
+        e += crash * math.exp(-since * 0.9) * np.clip(f * 1.4 - 0.2, 0, 1)
         return np.clip(e * 1.15, 0.0, 1.0) ** 0.8  # a touch of compression, like a real meter
 
     # ------------------------------------------------------------ simulation
@@ -167,7 +175,7 @@ class _EqualizerEffect(Effect):
 
     def _build_lut(self, palette: Palette) -> None:
         """LUT entries: 0 background, then per segment [ghost, lit, peak] for the
-        bars and again (dimmer) for the reflection. Ghosts pulse with the kick,
+        bars and again (dimmer) for the reflection. Ghosts may pulse with the kick,
         so the ghost rows are refreshed every frame."""
         key = (palette.dim, palette.primary, palette.secondary, palette.accent, palette.highlight)
         ns = self._nseg
@@ -195,7 +203,8 @@ class _EqualizerEffect(Effect):
             ref = self._lut[1 + ns * 3 :].reshape(ns, 3, 3)
             ref[:, 1] = self._seg_col * self._ref_fade + self._bg_col * (1 - self._ref_fade)
             ref[:, 2] = hi * self._ref_fade + self._bg_col * (1 - self._ref_fade)
-        g = 0.07 + 0.1 * self._kick
+        # Unlit LEDs pulse with the kick: every bar at once, so it's a flash
+        g = 0.07 + (0.1 * self._kick if self.flash_enabled else 0.03)
         ghost = self._seg_col * g + self._dim * 0.3
         self._lut[1 : 1 + ns * 3].reshape(ns, 3, 3)[:, 0] = ghost
         self._lut[1 + ns * 3 :].reshape(ns, 3, 3)[:, 0] = ghost * 0.6 + self._bg_col * 0.4

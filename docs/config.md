@@ -484,7 +484,7 @@ When MQTT is enabled, wideboy publishes Home Assistant discovery entities:
 | `speed` | Number | `speed` | Animation speed multiplier (0.1-5.0) |
 | `interval` | Number | `interval` | Seconds between effect rotations (5-3600, default 60) |
 | `shake` | Switch | `shake` | Screen shake on impacts (airwolf, breakout, conveyor, encounters, flappy, snowballs); off by default |
-| `flash` | Switch | `flash` | Full-screen flashes (airwolf, breakout, encounters, fairylights, lightning, presents, starfield); off by default, which keeps only local light |
+| `flash` | Switch | `flash` | Full-screen flashes (airwolf, breakout, encounters, equalizer, fairylights, lightning, presents, starfield); off by default, which keeps only local light |
 | `scene` | Select | `scene` | Switch scene file |
 | `effect` | Select | `effect` | Pin an effect from the scene, or `auto` to rotate |
 | `tag` | Select | `tag` | Rotate only effects with this tag, or `all` |
