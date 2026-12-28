@@ -218,7 +218,7 @@ Sun and 8 planets orbiting with realistic colors, periods, and adaptive-tilt per
 
 ![starfield](docs/screenshots/starfield.png)
 
-3D star warp fly-through. Tags: `particle`, `calm`, `dark`. Palette: `mono`.
+Cruising through deep space past a faint nebula. Stars stream out from a slowly drifting vanishing point, brightening and leaving motion streaks as they pass. Every 18-30 s the ship jumps to hyperspace: the stars stretch into long lines, the view flashes and it drops back to cruise. Now and then a comet sails across with a glowing tail. Tags: `particle`, `calm`, `dark`. Palette: `mono`.
 
 ### Strobe
 
