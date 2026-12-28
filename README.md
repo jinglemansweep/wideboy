@@ -224,7 +224,7 @@ Cruising through deep space past a faint nebula. Stars stream out from a slowly 
 
 ![strobe](docs/screenshots/strobe.png)
 
-Four rows of dots scrolling at different speeds and directions, evoking Technics SL-1210 turntable strobe markings. Tags: `retro`, `geometric`, `linear`. Palette: `mono`.
+The strobe dots on a turntable platter's edge, lit by its orange pitch lamp, evoking Technics SL-1210 turntable strobe markings. Four rows of raised, domed dots ring a brushed-metal platter seen side-on, bunching up and narrowing towards the ends as the cylinder turns away. As the pitch drifts one row locks still while the others creep forwards or back. Every so often the DJ takes over with a scratch or a brake and restart, and the dots smear into streaks while the platter is off-lock. Tags: `retro`, `geometric`, `linear`. Palette: `mono`.
 
 ### Tetris
 
