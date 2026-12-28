@@ -153,11 +153,11 @@ class _TrafficEffect(Effect):
     def _build_kernels(self) -> None:
         s = self._s
         # Headlight beam: a widening cone ahead of the car, fading with distance
-        n = max(2, int(round(48 * s)))
-        half = max(2, int(round(9 * s)))
+        n = max(2, int(round(30 * s)))
+        half = max(2, int(round(7 * s)))
         d = np.arange(n, dtype=np.float32)[None, :]
         y = np.arange(-half, half + 1, dtype=np.float32)[:, None]
-        spread = self._car_wid * 0.5 + d * 0.22 + 0.5
+        spread = self._car_wid * 0.5 + d * 0.18 + 0.5
         cone = (
             np.exp(-((y / spread) ** 2) * 1.6) * (1.0 - d / n) ** 1.6 * np.clip(d / 3.0, 0.25, 1.0)
         )
@@ -461,7 +461,7 @@ class _TrafficEffect(Effect):
                 bg[yb, int(lx)] = (70, 70, 75)
         self._bg = bg.astype(np.float32)
 
-        self._beam_col = mix((78, 70, 50), hi)
+        self._beam_col = mix((78, 70, 50), hi) * 0.5
         self._tail_k = glow_kernel(
             self._tail_r, mix((170, 12, 10), pri * 0.3 + acc * 0.7), max(0.8, self._tail_r * 0.5)
         )
