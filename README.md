@@ -110,7 +110,7 @@ AI-controlled flappy bird with organic movement. Tags: `game`, `retro`. Palette:
 
 ![gradient](docs/screenshots/gradient.png)
 
-Smooth animated colour gradient. Tags: `abstract`, `calm`. Palette: `ocean`.
+Slow flowing silk of palette colour. A diagonal colour loop drifts across the panel, bent by two interfering warps so the bands meander and pinch, with soft fold shading like light on draped fabric. Every few seconds a bright sheen sweeps across with a scatter of glints. Tags: `abstract`, `calm`. Palette: `ocean`.
 
 ### Life
 
