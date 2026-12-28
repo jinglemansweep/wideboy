@@ -176,6 +176,17 @@ class _BreakoutEffect(Effect):
         self._balls = [[self._paddle_x, self._paddle_y - 2.0, 0.0, 0.0]]
         self._state = "serve"
         self._timer = 0.9
+        # Serve from under the middle of what's left of the wall (not from
+        # wherever the paddle happens to be), within the central 60%
+        w = self._w
+        alive = (self._kind != _EMPTY).any(axis=0)
+        if alive.any():
+            cols = np.nonzero(alive)[0]
+            x = self._ox + float(cols.mean()) * self._px_ + self._bw / 2
+        else:
+            x = w / 2
+        x += self._rng.uniform(-0.12, 0.12) * w
+        self._serve_x = min(w * 0.8, max(w * 0.2, x))
 
     def _speed(self) -> float:
         sp = self._SPEED * self._s * (1.0 + 0.08 * min(self._level, 6))
@@ -291,7 +302,9 @@ class _BreakoutEffect(Effect):
                 if eta < eta_best:
                     best, eta_best = b, eta
         target = None
-        if best is not None and eta_best < 1.4:
+        if self._state == "serve":
+            target = self._serve_x
+        elif best is not None and eta_best < 1.4:
             x = best[0] + best[2] * eta_best
             for _ in range(8):  # unfold wall bounces
                 if x < 0:
@@ -312,7 +325,7 @@ class _BreakoutEffect(Effect):
             self._balls[0][0] = self._paddle_x + pw * 0.15
             self._balls[0][1] = py - 2.0
             self._timer -= dt
-            if self._timer <= 0:
+            if self._timer <= 0 and abs(self._paddle_x - self._serve_x) < 2:
                 self._state = "play"
                 sp = self._speed()
                 ang = rng.uniform(-0.6, 0.6)
