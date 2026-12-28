@@ -3,11 +3,10 @@
 Snippets taken from the reference effects. Paths are relative to
 `src/wideboy/backgrounds/procedural/`. Shared helpers already in `_utils.py`:
 `palette_array`, `sample_palette`, `compile_sprite`, `blit_sprite`, `ramp_lut`,
-`periodic_noise`, `draw_line`, `draw_filled_wrapped_polygon`.
+`periodic_noise`, `draw_line`, `glow_kernel`, `add_kernel`, `box_blur`.
 
-Some helpers are still local to one effect: `_draw_rotated`/`_compile_rgba` (crackers),
-`_glow_kernel`/`_add_kernel` (santa) and `_box_blur` (snowflakes). If a second effect
-needs one, **move it into `_utils.py`** rather than copying it, as airwolf did with
+Some helpers are still local to one effect: `_draw_rotated`/`_compile_rgba` (crackers).
+If a second effect needs one, **move it into `_utils.py`** rather than copying it, as airwolf did with
 `compile_sprite`/`ramp_lut`/`periodic_noise`.
 
 ## Contents

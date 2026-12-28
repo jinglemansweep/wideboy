@@ -47,67 +47,6 @@ def draw_line(
             y0 += sy
 
 
-def draw_wrapped_polygon(
-    frame: np.ndarray, pts: list[tuple[int, int]], color: np.ndarray, w: int, h: int
-) -> None:
-    for ox in (-w, 0, w):
-        for oy in (-h, 0, h):
-            offset_pts = [(x + ox, y + oy) for x, y in pts]
-            all_outside = all(x < 0 or x >= w or y < 0 or y >= h for x, y in offset_pts)
-            if all_outside:
-                continue
-            for i in range(len(offset_pts)):
-                p1 = offset_pts[i]
-                p2 = offset_pts[(i + 1) % len(offset_pts)]
-                draw_line(frame, p1[0], p1[1], p2[0], p2[1], color, w, h)
-
-
-def draw_filled_wrapped_polygon(
-    frame: np.ndarray, pts: list[tuple[int, int]], color: np.ndarray, w: int, h: int
-) -> None:
-    for ox in (-w, 0, w):
-        for oy in (-h, 0, h):
-            offset_pts = [(x + ox, y + oy) for x, y in pts]
-            all_outside = all(
-                x < -20 or x >= w + 20 or y < -20 or y >= h + 20 for x, y in offset_pts
-            )
-            if all_outside:
-                continue
-            ys = [p[1] for p in offset_pts]
-            min_y = max(0, min(ys))
-            max_y = min(h - 1, max(ys))
-            for y in range(min_y, max_y + 1):
-                intersections = []
-                n = len(offset_pts)
-                for i in range(n):
-                    x1, y1 = offset_pts[i]
-                    x2, y2 = offset_pts[(i + 1) % n]
-                    if (y1 <= y < y2) or (y2 <= y < y1):
-                        if y2 != y1:
-                            x = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
-                            intersections.append(int(x))
-                intersections.sort()
-                for i in range(0, len(intersections) - 1, 2):
-                    x_start = max(0, intersections[i])
-                    x_end = min(w - 1, intersections[i + 1])
-                    if x_start <= x_end:
-                        frame[y, x_start : x_end + 1] = color
-
-
-def draw_obj(frame: np.ndarray, obj: np.ndarray, x: int, y: int, colors: list, max_y: int) -> None:
-    oh, ow = obj.shape
-    h, w = frame.shape[:2]
-    for oy in range(oh):
-        for ox in range(ow):
-            ci = obj[oy, ox]
-            if ci == 0:
-                continue
-            py = y + oy
-            px = x + ox
-            if 0 <= py < max_y and 0 <= px < w:
-                frame[py, px] = colors[ci % len(colors)]
-
-
 def compile_sprite(art: list[str], colors: dict[str, tuple[int, int, int]], shear: float = 0.0):
     """Return (ys, xs, rgb) arrays for a char-grid sprite, optionally sheared vertically."""
     width = max(len(r) for r in art)
