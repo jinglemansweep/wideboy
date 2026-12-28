@@ -205,7 +205,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | polyhedrons | dark, geometric, particle | neon |
 | presents | calm, festive | ocean |
 | primes | calm, dark, geometric | neon |
-| rings | calm, geometric | sunset |
+| rings | calm, liquid, nature | sunset |
 | santa | calm, festive, nostalgic | ocean |
 | scanlines | dark, retro | neon |
 | slosh | calm, liquid | ocean |

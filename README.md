@@ -170,7 +170,7 @@ Incrementing prime counter with a scrolling prime-gap skyline. Tags: `geometric`
 
 ![rings](docs/screenshots/rings.png)
 
-Expanding concentric ring ripples. Tags: `geometric`, `calm`. Palette: `sunset`.
+Rain on a lantern-lit pond at night. Raindrops land on the water and their rings spread, cross and bounce off the banks (a real wave simulation). The ripples bend the reflected sky and break the lantern and moon reflections into wavering streaks while lily pads bob on the surface. Every so often a fish rises with a big splash and a burst of droplets. Tags: `liquid`, `calm`, `nature`. Palette: `sunset`.
 
 ### Santa
 
