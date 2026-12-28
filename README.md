@@ -182,7 +182,7 @@ Santa's sleigh and reindeer (Rudolph's nose glowing) fly over a snowy village at
 
 ![scanlines](docs/screenshots/scanlines.png)
 
-An old phosphor oscilloscope seen through a CRT. A sweeping beam draws a drifting sine, a heartbeat and a sample-and-hold digital line that fade with phosphor persistence and bloom, under scanlines, a rolling hum bar and a vignette. Every few seconds the set misbehaves: a horizontal tear, a vertical-hold roll, a burst of static or a power blip. Tags: `retro`, `dark`. Palette: `neon`.
+An old phosphor oscilloscope seen through a CRT. A slow sweeping beam draws a drifting sine, a heartbeat and a sample-and-hold digital line that linger with phosphor persistence and a soft bloom, under scanlines, a faint slowly rolling hum bar, drifting grain and a vignette. Tags: `retro`, `dark`. Palette: `neon`.
 
 ### Slosh
 
