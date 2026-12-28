@@ -218,7 +218,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | tetris | game, retro | neon |
 | traffic | energetic, linear | neon |
 | trench | energetic, game, nostalgic, retro | mono |
-| waves | abstract, calm | forest |
+| waves | calm, nature | ocean |
 
 #### Other background types
 

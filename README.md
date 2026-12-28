@@ -248,7 +248,7 @@ Death Star trench assault -- a chase-cam run through a zooming trench, weaving b
 
 ![waves](docs/screenshots/waves.png)
 
-Sine-wave interference patterns. Tags: `abstract`, `calm`. Palette: `forest`.
+Night swell rolling in from the horizon under a low moon. Swells grow as they near the shore, peel into white water from their highest point and throw spray, foam lingers in the shallows and the moon lays a glittering path across the water. Tags: `nature`, `calm`. Palette: `ocean`.
 
 ## Features
 
