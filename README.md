@@ -188,7 +188,7 @@ An old phosphor oscilloscope seen through a CRT. A sweeping beam draws a driftin
 
 ![slosh](docs/screenshots/slosh.png)
 
-Fluid sloshing liquid simulation. Tags: `liquid`, `calm`. Palette: `ocean`.
+Water sloshing in a rocking tank, with a rubber duck along for the ride. The tank rocks near one of its natural sloshing frequencies, so a rolling standing wave builds and fades, simulated as shallow water with reflections off the walls. Every so often the tank is knocked: a hump of water heaves up at one wall and runs across, and water racing up a wall throws spray that rains back down. Wind chop ruffles the surface, foam rides the fast water and caustics shimmer below. Tags: `liquid`, `calm`. Palette: `ocean`.
 
 ### Snow
 
