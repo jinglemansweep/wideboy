@@ -128,7 +128,7 @@ A thunderstorm rolling over dark hills. Two layers of cloud drift overhead while
 
 ![mandelbrot](docs/screenshots/mandelbrot.png)
 
-Animated Mandelbrot zoom. Tags: `abstract`, `geometric`. Palette: `sunset`.
+A slow tour of the Mandelbrot set's deep valleys. The view dives into one famous region after another (seahorse valley, elephant valley, spirals, a mini-brot), turning slowly as it zooms through eleven doublings, with smooth escape-time colouring cycling through the palette and a glow along the set's filaments. Each dive fades out to the next stop. Tags: `abstract`, `geometric`. Palette: `sunset`.
 
 ### Matrix Rain
 
