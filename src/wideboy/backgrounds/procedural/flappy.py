@@ -117,10 +117,10 @@ class _FlappyEffect(Effect):
 
     def _init(self, w: int, h: int) -> None:
         self._w, self._h = w, h
-        self._s = s = h / 64.0
+        self._s = h / 64.0
         self._rng = np.random.RandomState(42)
         self._world_rng = np.random.RandomState(1984)
-        self._bird_x = int(round(min(w * 0.3, 110 * s)))
+        self._bird_x = w // 2 - max(len(r) for r in _BIRD[0]) // 2  # centred on the panel
         self._bird_spr = None
         self._best = 0
         self._L = max(64, w * 2)
