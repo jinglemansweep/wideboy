@@ -254,6 +254,7 @@ Sine-wave interference patterns. Tags: `abstract`, `calm`. Palette: `forest`.
 
 - **39 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
+- **Occasion switches**: festive (or any seasonal) effects only rotate while their HA switch is on
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
 - **Live control** from HA: on/off, brightness, effect, palette, tag filter, speed, scene
 - **State survives restarts**: HA's last selections are restored from retained MQTT state

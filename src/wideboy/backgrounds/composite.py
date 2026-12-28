@@ -18,7 +18,8 @@ def _name(bg: Background) -> str:
 class CompositeBackground(Background):
     """Rotates through child backgrounds once a minute with a crossfade.
 
-    Children can be restricted by a time-of-day condition and by a tag filter.
+    Children can be restricted by a time-of-day condition, a tag filter and
+    occasion switches.
     Palette and speed overrides apply to every child, so they survive rotation.
     """
 
@@ -41,6 +42,8 @@ class CompositeBackground(Background):
         self._tag_filter = ""
         # Per-child tag match for the current filter (True when unfiltered).
         self._tag_ok = [True] * len(backgrounds)
+        # Per-child occasion match (False when all its occasion tags are off).
+        self._occasion_ok = [True] * len(backgrounds)
         self._fade_surfaces: tuple[pygame.Surface, pygame.Surface] | None = None
 
     # -- selection ---------------------------------------------------------
@@ -50,7 +53,7 @@ class CompositeBackground(Background):
         indices = [
             i
             for i, cond in enumerate(self._conditions)
-            if self._tag_ok[i] and (cond is None or cond.matches(t))
+            if self._tag_ok[i] and self._occasion_ok[i] and (cond is None or cond.matches(t))
         ]
         return indices or list(range(len(self._backgrounds)))
 
@@ -117,7 +120,7 @@ class CompositeBackground(Background):
     def set_tag(self, tag: str | None) -> bool:
         if tag:
             tag_ok = [tag in bg.effect_tags() for bg in self._backgrounds]
-            if not any(tag_ok):
+            if not any(t and o for t, o in zip(tag_ok, self._occasion_ok, strict=True)):
                 return False
         else:
             tag_ok = [True] * len(self._backgrounds)
@@ -128,6 +131,21 @@ class CompositeBackground(Background):
         if self._current_index not in active:
             self._switch_to(active[0], "tag")
         logger.info("Tag filter: %s", tag or "(all)")
+        return True
+
+    def set_occasions(self, gated: set[str], enabled: set[str]) -> bool:
+        occasion_ok = []
+        for bg in self._backgrounds:
+            occasions = bg.effect_tags() & gated
+            occasion_ok.append(not occasions or bool(occasions & enabled))
+        if not any(t and o for t, o in zip(self._tag_ok, occasion_ok, strict=True)):
+            return False
+        self._occasion_ok = occasion_ok
+        if not self._locked:
+            active = self._active_indices()
+            if self._current_index not in active:
+                self._switch_to(active[0], "occasion")
+        logger.info("Occasions on: %s", ", ".join(sorted(enabled & gated)) or "(none)")
         return True
 
     def set_palette(self, name: str | None) -> bool:

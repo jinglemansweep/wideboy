@@ -50,6 +50,15 @@ class Background(abc.ABC):
     def set_tag(self, tag: str | None) -> bool:
         return tag is None
 
+    def set_occasions(self, gated: set[str], enabled: set[str]) -> bool:
+        """Restrict rotation by occasion tags.
+
+        An effect carrying any ``gated`` tag rotates only if one of its gated
+        tags is in ``enabled``. Returns ``False`` (changing nothing) if that
+        would leave nothing to show. Non-rotating backgrounds ignore it.
+        """
+        return True
+
     def set_palette(self, name: str | None) -> bool:
         return name is None
 

@@ -8,7 +8,7 @@ import pytest
 from conftest import make_controller
 
 from wideboy.config import MqttConfig
-from wideboy.services.mqtt_hass import ENTITIES, MqttHassService
+from wideboy.services.mqtt_hass import MqttHassService
 
 
 @pytest.fixture
@@ -32,10 +32,16 @@ def _msg(topic: str, payload: str | bytes):
 
 def _restored(svc) -> MqttHassService:
     """Finish the startup restore with nothing retained."""
+    _restored_raw(svc)
+    svc._client.reset_mock()
+    return svc
+
+
+def _restored_raw(svc) -> MqttHassService:
+    """Finish the startup restore, keeping what it published."""
     svc._dispatch("connected", "", "")
     svc._restore_deadline = 0
     svc.drain_commands()
-    svc._client.reset_mock()
     return svc
 
 
@@ -53,16 +59,16 @@ def _published(svc) -> dict[str, str]:
 
 def test_messages_are_queued_not_applied(svc):
     _restored(svc)
-    svc._on_message(None, None, _msg("test_display/tag/set", "festive"))
+    svc._on_message(None, None, _msg("test_display/tag/set", "retro"))
     assert svc._ctrl.controls.tag == "all"  # nothing applied on the paho thread
     svc.drain_commands()
-    assert svc._ctrl.controls.tag == "festive"
+    assert svc._ctrl.controls.tag == "retro"
 
 
 def test_foreign_topics_ignored(svc):
     _restored(svc)
-    svc._on_message(None, None, _msg("other/tag/set", "festive"))
-    svc._on_message(None, None, _msg("test_display/tag/config", "festive"))
+    svc._on_message(None, None, _msg("other/tag/set", "retro"))
+    svc._on_message(None, None, _msg("test_display/tag/config", "retro"))
     svc.drain_commands()
     assert svc._ctrl.controls.tag == "all"
 
@@ -122,12 +128,24 @@ def test_restore_ignores_bad_values(svc):
 def test_commands_during_restore_are_deferred(svc):
     svc._dispatch("connected", "", "")
     svc._on_message(None, None, _msg("test_display/tag/state", "calm"))
-    svc._on_message(None, None, _msg("test_display/tag/set", "festive"))
+    svc._on_message(None, None, _msg("test_display/tag/set", "retro"))
     svc.drain_commands()
     assert svc._ctrl.controls.tag == "all"
     svc._restore_deadline = 0
     svc.drain_commands()
-    assert svc._ctrl.controls.tag == "festive"  # the newer command wins
+    assert svc._ctrl.controls.tag == "retro"  # the newer command wins
+
+
+def test_restore_occasions_before_tag(svc):
+    svc._dispatch("connected", "", "")
+    # The tag arrives first, but needs its occasion switched on.
+    svc._on_message(None, None, _msg("test_display/tag/state", "festive"))
+    svc._on_message(None, None, _msg("test_display/occasion_festive/state", "ON"))
+    svc._on_message(None, None, _msg("test_display/occasion_gone/state", "ON"))
+    svc._restore_deadline = 0
+    svc.drain_commands()
+    assert svc._ctrl.controls.occasions == ["festive"]
+    assert svc._ctrl.controls.tag == "festive"
 
 
 def test_reconnect_republishes_without_restore(svc):
@@ -167,10 +185,37 @@ def test_tag_command_republishes_effect(svc):
     _restored(svc)
     _send(svc, "effect", "tetris")
     svc._client.reset_mock()
-    _send(svc, "tag", "festive")
+    _send(svc, "tag", "retro")
     published = _published(svc)
-    assert published["test_display/tag/state"] == "festive"
+    assert published["test_display/tag/state"] == "retro"
     assert published["test_display/effect/state"] == "auto"
+
+
+def test_occasion_switch(svc):
+    _restored(svc)
+    _send(svc, "occasion_festive", "ON")
+    assert svc._ctrl.controls.occasions == ["festive"]
+    assert _published(svc)["test_display/occasion_festive/state"] == "ON"
+    _send(svc, "tag", "festive")
+    svc._client.reset_mock()
+    _send(svc, "occasion_festive", "OFF")
+    published = _published(svc)
+    assert published["test_display/occasion_festive/state"] == "OFF"
+    assert published["test_display/tag/state"] == "all"
+
+
+def test_bad_occasion_payload_resyncs(svc):
+    _restored(svc)
+    _send(svc, "occasion_festive", "maybe")
+    assert svc._ctrl.controls.occasions == []
+    assert _published(svc)["test_display/occasion_festive/state"] == "OFF"
+
+
+def test_unconfigured_occasion_ignored(svc):
+    _restored(svc)
+    _send(svc, "occasion_halloween", "ON")
+    assert svc._ctrl.controls.occasions == []
+    svc._client.publish.assert_not_called()
 
 
 def test_rejected_scene_is_echoed_back(svc):
@@ -210,7 +255,7 @@ def test_active_effect_published_on_change(svc):
 
 
 def test_discovery_payloads(svc):
-    by_id = {e.object_id: svc._discovery_payload(e) for e in ENTITIES}
+    by_id = {e.object_id: svc._discovery_payload(e) for e in svc._entities}
     light = by_id["light"]
     assert light["unique_id"] == "test_display_light"
     assert light["brightness_scale"] == 100
@@ -224,6 +269,13 @@ def test_discovery_payloads(svc):
     effects = by_id["effect"]["options"]
     assert effects[0] == "auto" and "plasma" in effects
     assert by_id["palette"]["options"][0] == "auto"
+    occasion = by_id["occasion_festive"]
+    assert occasion["name"] == "Occasion Festive"
+    assert occasion["command_topic"] == "test_display/occasion_festive/set"
+    assert occasion["state_topic"] == "test_display/occasion_festive/state"
+    published = _published(_restored_raw(svc))
+    assert "homeassistant/switch/test_display/occasion_festive/config" in published
+    assert published["test_display/occasion_festive/state"] == "OFF"
 
 
 def test_stop_publishes_offline(svc):

@@ -80,7 +80,21 @@ ENTITIES: tuple[EntitySpec, ...] = (
     EntitySpec("notify", "notify", "Notify", has_state=False),
 )
 
-_ENTITY_BY_ID = {e.object_id: e for e in ENTITIES}
+OCCASION_PREFIX = "occasion_"
+
+
+def occasion_entities(tags: list[str]) -> tuple[EntitySpec, ...]:
+    """One on/off switch per occasion tag."""
+    return tuple(
+        EntitySpec(
+            "switch",
+            f"{OCCASION_PREFIX}{tag}",
+            f"Occasion {tag.replace('_', ' ').title()}",
+            {"icon": "mdi:calendar-star"},
+        )
+        for tag in tags
+    )
+
 
 # Which entity publishes each control's state.
 CONTROL_ENTITY = {
@@ -92,6 +106,7 @@ CONTROL_ENTITY = {
     "effect": "effect",
     "tag": "tag",
     "palette": "palette",
+    # "occasions" publishes every occasion switch; see _entities_for().
 }
 
 # Entities from earlier versions whose retained topics are cleared.
@@ -115,6 +130,8 @@ class MqttHassService:
         self._restore_values: dict[str, Any] = {}
         self._deferred: list[tuple[str, str]] = []
         self._last_active_effect: str | None = None
+        self._entities = ENTITIES + occasion_entities(controller.occasion_tags)
+        self._entity_by_id = {e.object_id: e for e in self._entities}
 
     # -- topics ------------------------------------------------------------
 
@@ -248,6 +265,10 @@ class MqttHassService:
         b = values.get("brightness")
         if b is not None and b > 100:
             values["brightness"] = round(b * 100 / 255)
+        # Each occasion switch retains its own state; merge them.
+        if "occasions" in values:
+            merged = self._restore_values.get("occasions", {})
+            values["occasions"] = {**merged, **values["occasions"]}
         self._restore_values.update(values)
 
     def _finish_restore(self) -> None:
@@ -296,10 +317,15 @@ class MqttHassService:
             return {object_id: float(payload)}
         if object_id in ("scene", "effect", "tag", "palette"):
             return {object_id: payload.strip()}
+        if object_id.startswith(OCCASION_PREFIX):
+            state = payload.strip().upper()
+            if state not in ("ON", "OFF"):
+                raise ValueError("switch payload must be ON or OFF")
+            return {"occasions": {object_id[len(OCCASION_PREFIX) :]: state == "ON"}}
         return {}
 
     def _handle_command(self, object_id: str, payload: str) -> None:
-        spec = _ENTITY_BY_ID.get(object_id)
+        spec = self._entity_by_id.get(object_id)
         if spec is None or not spec.has_command:
             logger.debug("Ignoring command for unknown entity: %s", object_id)
             return
@@ -317,9 +343,15 @@ class MqttHassService:
             # Effect and tag options depend on the scene.
             self._publish_discovery()
         # Always echo the requested entity so HA resyncs after a rejection.
-        to_publish = {CONTROL_ENTITY[c] for c in changed} | {object_id}
+        to_publish = {oid for c in changed for oid in self._entities_for(c)} | {object_id}
         for oid in to_publish:
             self._publish_state(oid)
+
+    def _entities_for(self, control: str) -> list[str]:
+        """Entities that publish a control's state."""
+        if control == "occasions":
+            return [f"{OCCASION_PREFIX}{t}" for t in self._ctrl.occasion_tags]
+        return [CONTROL_ENTITY[control]]
 
     # -- publishing --------------------------------------------------------
 
@@ -352,10 +384,10 @@ class MqttHassService:
     def _publish_discovery(self) -> None:
         if not self._client:
             return
-        for spec in ENTITIES:
+        for spec in self._entities:
             topic = self._discovery_topic(spec.component, spec.object_id)
             self._client.publish(topic, json.dumps(self._discovery_payload(spec)), retain=True)
-        logger.debug("Published discovery for %d entities", len(ENTITIES))
+        logger.debug("Published discovery for %d entities", len(self._entities))
 
     def _encode_state(self, object_id: str) -> str | None:
         c = self._ctrl.controls
@@ -369,6 +401,8 @@ class MqttHassService:
             return str(getattr(c, object_id))
         if object_id == "active_effect":
             return self._ctrl.active_effect
+        if object_id.startswith(OCCASION_PREFIX):
+            return "ON" if object_id[len(OCCASION_PREFIX) :] in c.occasions else "OFF"
         return None
 
     def _publish_state(self, object_id: str) -> None:
@@ -380,6 +414,6 @@ class MqttHassService:
         self._client.publish(self._topic(object_id, "state"), payload, retain=True)
 
     def _publish_all_states(self) -> None:
-        for spec in ENTITIES:
+        for spec in self._entities:
             if spec.has_state:
                 self._publish_state(spec.object_id)

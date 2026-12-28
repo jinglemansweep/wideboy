@@ -1,7 +1,7 @@
 """Runtime display state and the single place it is changed.
 
 Everything Home Assistant can control over MQTT (power, brightness, scene,
-effect, tag, palette, speed) is a *control*. Startup values come from the
+effect, tag, occasions, palette, speed) is a *control*. Startup values come from the
 ``defaults:`` settings section; MQTT (including retained state restored on
 startup) changes them through :meth:`DisplayController.apply`. Every change
 happens on the main thread, between frames.
@@ -22,9 +22,11 @@ logger = logging.getLogger(__name__)
 
 # Order matters when several controls are applied together (e.g. restoring
 # retained state): a scene load rebuilds the background, so it goes first,
-# and a tag change unlocks the effect, so tag goes before effect.
+# a tag change unlocks the effect, so tag goes before effect, and occasions
+# go before tag so a restored tag can rely on its occasion being on.
 CONTROL_NAMES = (
     "scene",
+    "occasions",
     "tag",
     "effect",
     "palette",
@@ -36,6 +38,12 @@ CONTROL_NAMES = (
 
 AUTO = "auto"
 ALL = "all"
+
+
+def _truthy(value: Any) -> bool:
+    if isinstance(value, str):
+        return value.strip().upper() in ("ON", "TRUE", "1")
+    return bool(value)
 
 
 class DisplayState:
@@ -65,6 +73,7 @@ class DisplayController:
         self.state.power = self.controls.power
         self.entity_ids: list[str] = []
         self.ha_service: Any = None
+        self.controls.occasions = self._known_occasions(self.controls.occasions)
 
         scene_name = self.controls.scene
         if scene_name not in self.available_scenes():
@@ -85,6 +94,23 @@ class DisplayController:
 
     def available_tags(self) -> list[str]:
         return [ALL, *sorted(self.state.background.effect_tags())]
+
+    @property
+    def occasion_tags(self) -> list[str]:
+        return list(dict.fromkeys(self.settings.occasion_tags))
+
+    def _known_occasions(self, tags: Any) -> list[str]:
+        """Configured occasion tags among ``tags``, in configured order."""
+        wanted = {str(t) for t in tags}
+        unknown = wanted - set(self.occasion_tags)
+        if unknown:
+            logger.warning(
+                "Ignoring occasions not in occasion_tags: %s", ", ".join(sorted(unknown))
+            )
+        return [t for t in self.occasion_tags if t in wanted]
+
+    def _set_bg_occasions(self, enabled: list[str]) -> bool:
+        return self.state.background.set_occasions(set(self.occasion_tags), set(enabled))
 
     def available_palettes(self) -> list[str]:
         return [AUTO, *sorted(self.palettes)]
@@ -127,7 +153,7 @@ class DisplayController:
         logger.info("Scene loaded: %s", name)
 
     def _apply_background_controls(self) -> set[str]:
-        """Re-apply tag/effect/palette/speed to a freshly built background.
+        """Re-apply occasions/tag/effect/palette/speed to a freshly built background.
 
         Values the new background doesn't accept fall back to all/auto, and
         are returned as changed.
@@ -135,6 +161,9 @@ class DisplayController:
         changed: set[str] = set()
         c = self.controls
         bg = self.state.background
+        if not self._set_bg_occasions(c.occasions):
+            logger.warning("Occasion switches leave nothing to show in this scene; ignoring them")
+            bg.set_occasions(set(), set())
         if not bg.set_tag(None if c.tag == ALL else c.tag):
             logger.warning("Tag %r not available in this scene; using all", c.tag)
             c.tag = ALL
@@ -212,6 +241,48 @@ class DisplayController:
             changed.add("effect")
         return changed
 
+    def _set_occasions(self, value: Any) -> set[str]:
+        """Set which occasion tags are on.
+
+        ``value`` is either the full list of tags to switch on, or a
+        ``{tag: on}`` mapping that changes only the tags it names (one HA
+        switch). If the selected tag would have nothing left to show, the
+        tag falls back to ``all``; if even that leaves nothing, the change
+        is rejected. A pinned effect stays pinned either way.
+        """
+        if isinstance(value, dict):
+            enabled = set(self.controls.occasions)
+            for tag, on in value.items():
+                (enabled.add if _truthy(on) else enabled.discard)(str(tag))
+        elif isinstance(value, (list, tuple, set)):
+            enabled = set(value)
+        else:
+            raise ValueError("expected a list of tags or a {tag: on} mapping")
+        new = self._known_occasions(enabled)
+        if new == self.controls.occasions:
+            return set()
+
+        bg = self.state.background
+        c = self.controls
+        changed = {"occasions"}
+        if not self._set_bg_occasions(new):
+            if c.tag == ALL:
+                return self._reject("occasions", new, self.occasion_tags)
+            bg.set_tag(None)
+            if not self._set_bg_occasions(new):
+                # Put the tag (and any pinned effect, which set_tag unlocks) back.
+                bg.set_tag(c.tag)
+                if c.effect != AUTO:
+                    bg.set_effect(c.effect)
+                return self._reject("occasions", new, self.occasion_tags)
+            logger.info("Tag %r has nothing left to show; using all", c.tag)
+            c.tag = ALL
+            changed.add("tag")
+            if c.effect != AUTO:
+                bg.set_effect(c.effect)  # set_tag unlocked it; a pinned effect stays
+        c.occasions = new
+        return changed
+
     def _set_effect(self, value: Any) -> set[str]:
         name = str(value)
         if name == self.controls.effect:
@@ -240,9 +311,7 @@ class DisplayController:
         return {"speed"}
 
     def _set_power(self, value: Any) -> set[str]:
-        if isinstance(value, str):
-            value = value.strip().upper() in ("ON", "TRUE", "1")
-        on = bool(value)
+        on = _truthy(value)
         if on == self.controls.power:
             return set()
         self.controls.power = on

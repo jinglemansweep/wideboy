@@ -119,6 +119,7 @@ class ControlsConfig(_Section):
     scene: str = "default"
     effect: str = "auto"
     tag: str = "all"
+    occasions: list[str] = Field(default_factory=list)
     palette: str = "auto"
     speed: float = Field(1.0, ge=SPEED_MIN, le=SPEED_MAX)
 
@@ -153,6 +154,7 @@ class Settings(BaseSettings):
     notification: NotificationConfig = Field(default_factory=NotificationConfig)
     defaults: ControlsConfig = Field(default_factory=ControlsConfig)
     effect_tags: dict[str, list[str]] = Field(default_factory=dict)
+    occasion_tags: list[str] = Field(default_factory=lambda: ["festive"])
 
     @classmethod
     def settings_customise_sources(

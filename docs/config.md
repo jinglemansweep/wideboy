@@ -48,6 +48,7 @@ the project root. That is the working directory, or `--root <dir>`.
 | `mqtt.device_name` | `Wideboy LED Display` | HA device name |
 | `notification.duration` | `30` | Seconds a notification stays on screen |
 | `effect_tags` | `{}` | Extra tags per effect (see [Custom effect tags](#custom-effect-tags)) |
+| `occasion_tags` | `[festive]` | Tags that get an on/off switch in HA (see [Occasion tags](#occasion-tags)) |
 
 ## Startup defaults and MQTT restore
 
@@ -62,6 +63,7 @@ defaults:
   scene: default       # file name under paths.scenes, without .yml
   effect: auto         # auto = rotate; or an effect name to pin
   tag: all             # all, or an effect tag to rotate within
+  occasions: []        # occasion_tags switched on (the rest are hidden)
   palette: auto        # auto = each effect's default palette
   speed: 1.0           # animation speed multiplier, 0.1-5.0
 ```
@@ -272,6 +274,41 @@ effect_tags:
   plasma: [morning]    # result: [morning], not [evening, morning]
 ```
 
+### Occasion tags
+
+Some effects only suit certain times of year. List those tags in
+`occasion_tags`, and each one gets an on/off switch in Home Assistant
+(for example `switch.wideboy_occasion_festive`):
+
+```yaml
+occasion_tags: [festive, halloween, winter]
+```
+
+The rule:
+
+- An effect with **no** occasion tags always rotates.
+- An effect **with** occasion tags rotates only while at least one of them is
+  on. So with `snowflakes: [winter]` added via `effect_tags`, snowflakes
+  (built-in `festive`) keeps showing in January if Winter is on, even with
+  Festive off.
+
+Occasions are applied before the `tag` select, so `tag: calm` with Festive off
+rotates the calm effects without the Christmas ones. Other details:
+
+- Selecting a tag whose effects are all switched off is rejected. Switching
+  off the occasion the selected tag depends on resets the tag to `all`.
+- A pinned **effect** still shows when its occasion is switched off; the
+  switches only shape the automatic rotation.
+- A change that would leave nothing to show is rejected. A scene whose only
+  effects are switched off ignores the switches.
+- Occasions start as `defaults.occasions` (default: all off), then retained
+  MQTT state takes over. Drive the switches from an HA automation by date.
+
+Tags listed in `occasion_tags` that no effect carries still get a switch;
+removing a tag from the list leaves its old discovery entry in HA until you
+delete the entity or clear
+`homeassistant/switch/<device_id>/occasion_<tag>/config`.
+
 ### Widgets
 
 Each widget has a `position: [x, y]` offset and an `anchor` the offset is measured from: `top-left` (default), `top-center`, `top-right`, `bottom-left`, `bottom-center` or `bottom-right`. With a `center` anchor the widget is centered horizontally and `x` shifts it from the center.
@@ -443,6 +480,7 @@ When MQTT is enabled, wideboy publishes Home Assistant discovery entities:
 | `scene` | Select | `scene` | Switch scene file |
 | `effect` | Select | `effect` | Pin an effect from the scene, or `auto` to rotate |
 | `tag` | Select | `tag` | Rotate only effects with this tag, or `all` |
+| `occasion_<tag>` | Switch | `occasions` | One per [occasion tag](#occasion-tags): `ON` lets its effects rotate |
 | `palette` | Select | `palette` | Palette for every effect, or `auto` for each effect's default |
 | `active_effect` | Sensor | | The effect on screen right now (read-only) |
 | `notify` | Notify | | Show a scrolling text banner for `notification.duration` seconds |
@@ -459,9 +497,11 @@ If the broker is unreachable, wideboy keeps running and retries in the backgroun
 
 - Selecting an **effect** pins rotation to that effect until `auto` is selected.
 - Selecting a **tag** filters the rotation pool and resets **effect** to `auto`.
+- **Occasion** switches hide effects whose occasion tags are all off; see
+  [Occasion tags](#occasion-tags).
 - **Palette** and **speed** apply to every effect in the scene and persist across rotation.
-- Changing the **scene** rebuilds backgrounds and widgets, then re-applies tag, effect,
-  palette and speed. Values the new scene can't use fall back to `all`/`auto`. The effect
+- Changing the **scene** rebuilds backgrounds and widgets, then re-applies occasions, tag,
+  effect, palette and speed. Values the new scene can't use fall back to `all`/`auto`. The effect
   and tag option lists are republished for the new scene.
 - Invalid values (unknown scene, effect, tag or palette) are rejected, logged, and the
   current state is republished so HA stays in sync.
@@ -477,4 +517,21 @@ data:
   message: "Doorbell rang!"
 target:
   entity_id: notify.wideboy_notify
+```
+
+Switch the festive effects on for the Christmas period:
+
+```yaml
+# Automation: runs daily, Festive on from 1 Dec to 6 Jan
+triggers:
+  - trigger: time
+    at: "00:01:00"
+  - trigger: homeassistant
+    event: start
+actions:
+  - action: >-
+      {% set d = now().month * 100 + now().day %}
+      switch.turn_{{ 'on' if d >= 1201 or d <= 106 else 'off' }}
+    target:
+      entity_id: switch.wideboy_occasion_festive
 ```

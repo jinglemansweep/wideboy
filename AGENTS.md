@@ -81,14 +81,16 @@ Only `settings.yml` is committed and it lists every key with its default (`tests
 
 ## Runtime controls
 
-Everything HA controls over MQTT is a *control* (`CONTROL_NAMES` in `core/controller.py`): `scene`, `tag`, `effect`, `palette`, `speed`, `power`, `brightness`, `fg_brightness`. Startup values come from the `defaults:` settings section (`ControlsConfig`); retained MQTT state overrides them on startup.
+Everything HA controls over MQTT is a *control* (`CONTROL_NAMES` in `core/controller.py`): `scene`, `occasions`, `tag`, `effect`, `palette`, `speed`, `power`, `brightness`, `fg_brightness`. Startup values come from the `defaults:` settings section (`ControlsConfig`); retained MQTT state overrides them on startup.
 
 - Change state only via `DisplayController.apply()`; it validates and returns the set of controls that changed.
 - MQTT callbacks run on paho's thread and only enqueue; `MqttHassService.drain_commands()` applies them on the main thread each frame.
-- Backgrounds expose the control API on `Background` (`set_effect`, `set_tag`, `set_palette`, `set_speed`, `effect_names`, `effect_tags`, `current_effect`, `locked_effect`). Don't reach into private attributes.
+- Backgrounds expose the control API on `Background` (`set_effect`, `set_tag`, `set_occasions`, `set_palette`, `set_speed`, `effect_names`, `effect_tags`, `current_effect`, `locked_effect`). Don't reach into private attributes.
 - Adding a control: field on `ControlsConfig` + `settings.yml`, `_set_<name>` in the controller, entry in `CONTROL_NAMES`, an `EntitySpec` + encode/decode in `mqtt_hass.py`, and the MQTT table in `docs/config.md`.
 
 The top-level `effect_tags` setting (`dict[str, list[str]]`) adds user-defined tags to effects. These merge with built-in tags at startup via `set_extra_tags()` in `_registry.py`. Merged tags flow through `get_effect_tags()`, `get_effects_by_tags()`, `get_effect_metadata()`, `get_all_tags()`, and `CompositeBackground` tag filtering. See `docs/config.md` for usage.
+
+The top-level `occasion_tags` setting lists tags (default `[festive]`) that get one HA switch each (`occasion_<tag>`, specs built per service in `occasion_entities()`). The `occasions` control holds the ones switched on; an effect carrying any occasion tag rotates only while one of its occasion tags is on. `_set_occasions` takes a full list or a `{tag: on}` mapping (one switch); retained switch states are merged during restore.
 
 ## Adding a Procedural Effect
 

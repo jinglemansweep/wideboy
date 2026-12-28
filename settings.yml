@@ -15,6 +15,7 @@ defaults:
   scene: default       # file name under paths.scenes, without .yml
   effect: auto         # auto = rotate; or an effect name to pin
   tag: all             # all, or an effect tag to rotate within
+  occasions: []        # occasion_tags switched on (the rest are hidden)
   palette: auto        # auto = each effect's default palette
   speed: 1.0           # animation speed multiplier, 0.1-5.0
 
@@ -74,3 +75,8 @@ notification:
   duration: 30         # seconds a notify message stays on screen
 
 effect_tags: {}
+
+# Tags for effects that only suit certain times of year. Each gets an on/off
+# switch in Home Assistant; an effect with occasion tags only rotates while at
+# least one of them is on. Effects without occasion tags are unaffected.
+occasion_tags: [festive]
