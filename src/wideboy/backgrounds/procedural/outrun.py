@@ -7,41 +7,165 @@ import pygame
 
 from ...render.palette import Palette
 from ._base import Effect
+from ._utils import add_kernel, glow_kernel, periodic_noise
+
+# Car sprite materials (index 0 is transparent)
+_MATS = (
+    "none shadow tire tire_hi body_dark body body_hi side trim glass glass_hi "
+    "tail tail_hot plate exhaust exhaust_in"
+).split()
+_M = {n: i for i, n in enumerate(_MATS)}
+_CAR_W, _CAR_H = 112, 32  # base sprite canvas; the wheels sit on the bottom row
+_YAWS = (-2, -1, 0, 1, 2)
 
 
-def _to_rgb(c: np.ndarray) -> tuple[int, int, int]:
-    return (
-        int(max(0.0, min(255.0, c[0]))),
-        int(max(0.0, min(255.0, c[1]))),
-        int(max(0.0, min(255.0, c[2]))),
-    )
+def _car_materials(k: int) -> np.ndarray:
+    """Material map of a generic rear-view sports car, yawed k steps (+ = nose right).
+
+    Turning, the rear face slides the other way and the flank on the outside of
+    the turn swings into view, shrinking as it recedes towards the horizon.
+    """
+    surf = pygame.Surface((_CAR_W, _CAR_H))
+    surf.fill((0, 0, 0))
+    cx = _CAR_W / 2
+    sg = 1 if k >= 0 else -1
+    s = abs(k) * 10.0  # flank reveal (px)
+    rf = cx - k * 3.0  # rear-face centre
+
+    def m(name: str) -> tuple[int, int, int]:
+        i = _M[name]
+        return (i, i, i)
+
+    def X(x: float) -> float:  # x relative to the rear face, mirrored to the revealed side
+        return rf + sg * x
+
+    def poly(name: str, pts: list, mirror: bool = False) -> None:
+        pygame.draw.polygon(surf, m(name), [(X(x) if mirror else rf + x, y) for x, y in pts])
+
+    pygame.draw.ellipse(surf, m("shadow"), (rf - 47 + sg * s * 0.4, 26, 94 + s * 0.6, 6))
+    if k:
+        # The flank recedes towards the horizon, ~10 px above the sprite, so
+        # its far end rises and shrinks; far wheel first, then panel and glass
+        f = s / 100.0
+
+        def far(x: float, y: float, q: float = 1.0) -> tuple[float, float]:
+            return (38 + s * q, y - (y + 10) * f * q)
+
+        wx, wy0 = far(0, 19, 0.8), far(0, 30, 0.8)
+        poly(
+            "tire",
+            [(wx[0] - 4, wx[1]), (wx[0] + 2, wx[1]), (wx[0] + 2, wy0[1]), (wx[0] - 4, wy0[1])],
+            True,
+        )
+        poly("side", [(38, 10), far(0, 10), far(0, 22), (38, 22)], True)
+        poly("trim", [(38, 21), far(0, 21), far(0, 23), (38, 23)], True)
+        poly("glass", [(28, 3), far(0, 4, 0.55), far(0, 10, 0.9), (38, 10)], True)
+    # Rear tyres (the outer one shows a little of its sidewall when turning)
+    for side in (-1, 1):
+        x0, x1 = 26.0, 37.0 + (abs(k) if side == sg else 0)
+        pts = [(side * x0, 20), (side * x1, 20), (side * x1, 30), (side * x0, 30)]
+        poly("tire", pts)
+        for ty in (23, 27):
+            poly("tire_hi", [(side * x0, ty), (side * x1, ty), (side * x1, ty), (side * x0, ty)])
+    # Lower bumper, diffuser and twin exhausts
+    poly("body_dark", [(-40, 18), (40, 18), (40, 24), (-40, 24)])
+    poly("trim", [(-22, 22), (22, 22), (22, 25), (-22, 25)])
+    for ex in (-14, 14):
+        pygame.draw.circle(surf, m("exhaust"), (round(rf + ex), 23), 2)
+        pygame.draw.circle(surf, m("exhaust_in"), (round(rf + ex), 23), 1)
+    # Rear panel with rounded shoulders, lit lip along the top
+    poly("body", [(-40, 19), (-40, 12), (-38, 10), (38, 10), (40, 12), (40, 19)])
+    poly("body_hi", [(-37, 10), (37, 10), (37, 10), (-37, 10)])
+    # Full-width light bar, brighter lamp clusters at the ends, plate below
+    poly("tail", [(-36, 13), (36, 13), (36, 14), (-36, 14)])
+    poly("trim", [(-23, 12), (23, 12), (23, 12), (-23, 12)])
+    for side in (-1, 1):
+        poly("tail_hot", [(side * 24, 12), (side * 36, 12), (side * 36, 14), (side * 24, 14)])
+    poly("plate", [(-7, 16), (7, 16), (7, 18), (-7, 18)])
+    # Cabin: sloping rear window between the pillars, roof, streak of reflection
+    poly("body", [(-30, 10), (-20, 2), (20, 2), (30, 10)])
+    poly("glass", [(-26, 10), (-18, 3), (18, 3), (26, 10)])
+    poly("glass_hi", [(-15, 9), (-9, 4), (-6, 4), (-12, 9)])
+    poly("body_hi", [(-19, 2), (-16, 0), (16, 0), (19, 2)])
+    # Mirrors and a rear wing on short struts
+    for side in (-1, 1):
+        poly("body_dark", [(side * 40, 7), (side * 44, 7), (side * 44, 9), (side * 40, 9)])
+        poly("trim", [(side * 19, 7), (side * 21, 7), (side * 21, 10), (side * 19, 10)])
+    poly("body_dark", [(-41, 6), (41, 6), (41, 7), (-41, 7)])
+    poly("body_hi", [(-41, 5), (41, 5), (41, 5), (-41, 5)])
+    return pygame.surfarray.array3d(surf)[:, :, 0].T.astype(np.uint8)
+
+
+def _palm(height: int, side: int) -> tuple[np.ndarray, np.ndarray]:
+    """Silhouette and top-lit rim masks of a palm `height` px tall, leaning to `side`."""
+    H = max(3, height)
+    W = int(H * 1.2) + 4
+    bx = W / 2 - side * H * 0.12
+    pts_x, pts_y, pts_r = [], [], []
+    n = max(4, H)
+    s = np.linspace(0.0, 1.0, n)
+    # Trunk curving out to one side
+    tx = bx + side * (s**2) * H * 0.24
+    ty = H - 0.5 - s * H * 0.74
+    pts_x.append(tx)
+    pts_y.append(ty)
+    pts_r.append(np.maximum(0.5, H * 0.045 * (1.0 - 0.45 * s)))
+    cx, cy = float(tx[-1]), float(ty[-1])
+    # Drooping fronds
+    for ang, ln, droop in (
+        (8, 0.46, 0.8),
+        (35, 0.44, 0.65),
+        (65, 0.36, 0.45),
+        (95, 0.3, 0.3),
+        (125, 0.36, 0.45),
+        (150, 0.44, 0.65),
+        (175, 0.46, 0.8),
+    ):
+        a = math.radians(ang)
+        L = H * ln
+        pts_x.append(cx + math.cos(a) * s * L)
+        pts_y.append(cy - math.sin(a) * s * L + droop * s * s * L)
+        pts_r.append(np.maximum(0.45, H * 0.035 * (1.0 - s) + 0.2))
+    x = np.concatenate(pts_x)
+    y = np.concatenate(pts_y)
+    r = np.concatenate(pts_r)
+    R = int(math.ceil(r.max()))
+    o = np.arange(-R, R + 1)
+    ox, oy = np.meshgrid(o, o)
+    ox, oy = ox.ravel()[None, :], oy.ravel()[None, :]
+    X = np.round(x[:, None] + ox).astype(np.int32)
+    Y = np.round(y[:, None] + oy).astype(np.int32)
+    keep = (ox * ox + oy * oy <= (r[:, None] ** 2 + 0.3)) & (X >= 0) & (X < W) & (Y >= 0) & (Y < H)
+    mask = np.zeros((H, W), dtype=bool)
+    mask[Y[keep], X[keep]] = True
+    rim = mask.copy()
+    rim[1:] &= ~mask[:-1]
+    return mask, rim
 
 
 class _OutrunEffect(Effect):
+    """A night drive down a synthwave highway.
+
+    A sports car seen from behind races towards a banded sunset sun under a
+    starry sky, past neon-rimmed mountains, palm silhouettes and lamp posts,
+    over a glowing grid. The road swings left and right; the car leans into
+    each bend, showing its flank, with brake lights flaring as it slows for
+    the corner. Every so often it shifts gear with a pop of exhaust flame.
+    """
+
     name = "outrun"
     default_palette = "sunset"
     tags = ("game", "retro", "energetic", "nostalgic")
+    capture_at = 9.0
 
-    _HORIZON = 22
-    _CAR_YAW_GENTLE = 22.0
-    _CAR_YAW_HARD = 40.0
-    _CAR_TILT_GENTLE = 2.0
-    _CAR_TILT_HARD = 4.0
-    _CAR_CANVAS_W = 180
-    _CAR_CANVAS_H = 96
-    _CAR_CAM_Y = 16.0
-    _CAR_CAM_D = 58.0
-    _CAR_FOCAL = 70.0
-    _CAR_SCY = 50.0
-    _CAR_WHEEL_R_MAX = 7
+    _HORIZON_F = 22 / 64
     _SPEED = 60.0
     _OBJECT_SPEED = 7.0
-    _N_TREES = 20
-    _N_SIGNS = 6
-
+    _N_PALMS = 16
+    _N_LAMPS = 6
     _CAMERA_C = 28.0
     _STRIPE_DENSITY = 0.2
-    _ROAD_HALF_BOTTOM = 420
+    _ROAD_HALF_F = 300 / 768
     _RUMBLE_FRACTION = 0.06
     _CURVE_STRENGTH = 0.36
     _CORNER_SLOWDOWN = 0.45
@@ -51,498 +175,438 @@ class _OutrunEffect(Effect):
     _CURVE_POW = 2.2
     _RECYCLE_RANGE = 24.0
     _NEAR_CLIP = 0.4
+    _GRID = 110.0  # ground grid spacing at the bottom row (px at 768 wide)
+    _SHIFT_MIN = 6.0
+    _SHIFT_MAX = 11.0
 
     def __init__(self) -> None:
         self._w = 0
         self._h = 0
         self._last_t: float | None = None
+        self._curve_scale = self._compute_curve_scale()
+        self._bg_key = None
+
+    # ---------------------------------------------------------------- setup
+
+    def _init(self, w: int, h: int) -> None:
+        self._w, self._h = w, h
+        rng = np.random.RandomState(42)
+        self._rng = np.random.RandomState(7)
+        s = h / 64.0
+        self._s = s
+        self._hz = hz = max(0, min(h - 1, int(round(h * self._HORIZON_F))))
+        self._road_half = w * self._ROAD_HALF_F
         self._scroll = 0.0
         self._obj_scroll = 0.0
-        self._curve_scale = self._compute_curve_scale()
-        self._trees: list[dict] = []
-        self._signs: list[dict] = []
-        self._mountains: list[tuple[int, int, int]] = []
-        self._hills: list[tuple[int, int, int]] = []
+        self._heading = 0.0
+        self._factor = 1.0
+        self._brake = 0.0
+        self._fire = 0.0
+        self._flick = 1.0
+        self._next_shift = 4.0
 
-    def _init_objects(self, w: int, h: int) -> None:
-        rng = np.random.RandomState(42)
-        self._trees = []
-        for i in range(self._N_TREES):
-            self._trees.append(
-                {
-                    "world_z": rng.uniform(0, self._RECYCLE_RANGE),
-                    "side": rng.choice([-1, 1]),
-                    "lateral": rng.uniform(8, 18),
-                    "height": rng.uniform(28, 44),
-                    "color_idx": rng.randint(0, 3),
-                }
+        objs = []
+        for _ in range(self._N_PALMS):
+            objs.append(
+                (
+                    "palm",
+                    rng.uniform(0, self._RECYCLE_RANGE),
+                    int(rng.choice([-1, 1])),
+                    rng.uniform(10, 26),
+                    rng.uniform(30, 46),
+                )
             )
-        self._signs = []
-        for i in range(self._N_SIGNS):
-            self._signs.append(
-                {
-                    "world_z": rng.uniform(0, self._RECYCLE_RANGE),
-                    "side": rng.choice([-1, 1]),
-                    "lateral": rng.uniform(6, 12),
-                    "height": rng.uniform(22, 32),
-                    "width": rng.uniform(16, 26),
-                }
-            )
-        self._mountains = []
-        x = 0
-        while x < w * 2:
-            mw = rng.randint(40, 100)
-            mh = rng.randint(8, 18)
-            self._mountains.append((x, mw, mh))
-            x += mw + rng.randint(10, 40)
-        self._hills = []
-        x = 0
-        while x < w * 2:
-            hw = rng.randint(30, 70)
-            hh = rng.randint(5, 12)
-            self._hills.append((x, hw, hh))
-            x += hw + rng.randint(5, 25)
+        for i in range(self._N_LAMPS):
+            z = (i + 0.5) * self._RECYCLE_RANGE / self._N_LAMPS
+            objs.append(("lamp", z, 1 if i % 2 else -1, 3.0, 44.0))
+        self._objs = objs
+        self._palms: dict[tuple[int, int], tuple[np.ndarray, np.ndarray]] = {}
 
-    def _curve_raw(self, scroll: float) -> float:
+        # Two mountain ranges, periodic over L so they wrap as the heading turns
+        L = max(1, w * 2)
+        self._L = L
+        far = 0.55 + periodic_noise(rng, L, [(3, 0.25), (7, 0.18), (17, 0.1), (41, 0.05)])
+        near = 0.3 + periodic_noise(rng, L, [(5, 0.16), (11, 0.12), (29, 0.06), (71, 0.03)])
+        self._far_h = np.clip(far, 0.12, 1.0) * hz * 0.55
+        self._near_h = np.clip(near, 0.05, 1.0) * hz * 0.3
+
+        # Stars, kept out of the sun's disc and the mountains
+        n = max(1, int(w * hz / 90))
+        sx = rng.randint(0, max(1, w), n)
+        sy = rng.randint(0, max(1, hz), n)
+        sun_cx, sun_r = w * 0.5, hz * 0.95
+        ok = ((sx - sun_cx) ** 2 + (sy - hz) ** 2) > (sun_r + 3) ** 2
+        ok &= sy < hz - self._far_h.max() - 1
+        self._star_x, self._star_y = sx[ok], sy[ok]
+        self._star_b = rng.uniform(0.2, 1.0, len(self._star_x)).astype(np.float32)
+        self._star_ph = rng.uniform(0, math.tau, len(self._star_x)).astype(np.float32)
+
+        self._mats = {k: _car_materials(k) for k in _YAWS}
+        if abs(s - 1.0) > 1e-3:
+            ch = max(1, int(round(_CAR_H * s)))
+            cw = max(1, int(round(_CAR_W * s)))
+            yi = np.minimum(_CAR_H - 1, (np.arange(ch) / s).astype(np.int32))
+            xi = np.minimum(_CAR_W - 1, (np.arange(cw) / s).astype(np.int32))
+            self._mats = {k: m[yi][:, xi] for k, m in self._mats.items()}
+        self._last_t = None
+        self._bg_key = None
+
+    # ------------------------------------------------------------- road maths
+
+    def _curve_raw(self, scroll):
         return (
-            math.sin(scroll * self._CURVE_F1) * 0.85
-            + math.sin(scroll * self._CURVE_F2 + 1.3) * 0.28
-            + math.sin(scroll * self._CURVE_F3 + 2.7) * 0.08
+            np.sin(scroll * self._CURVE_F1) * 0.85
+            + np.sin(scroll * self._CURVE_F2 + 1.3) * 0.28
+            + np.sin(scroll * self._CURVE_F3 + 2.7) * 0.08
         )
 
     def _compute_curve_scale(self) -> float:
-        peak = 0.0
-        for s in range(0, 50000, 5):
-            peak = max(peak, abs(self._curve_raw(float(s))))
+        peak = float(np.abs(self._curve_raw(np.arange(0, 50000, 5, dtype=np.float64))).max())
         return 1.0 / (peak**self._CURVE_POW)
 
     def _curve_value(self, scroll: float) -> float:
-        raw = self._curve_raw(scroll)
+        raw = float(self._curve_raw(scroll))
         return math.copysign(abs(raw) ** self._CURVE_POW * self._curve_scale, raw)
 
-    def _car_yaw(self, scroll: float) -> float:
-        cv = self._curve_value(scroll)
-        if cv > 0.6:
-            return self._CAR_YAW_HARD
-        if cv > 0.2:
-            return self._CAR_YAW_GENTLE
-        if cv < -0.6:
-            return -self._CAR_YAW_HARD
-        if cv < -0.2:
-            return -self._CAR_YAW_GENTLE
-        return 0.0
+    @staticmethod
+    def _yaw_step(cv: float) -> int:
+        a = abs(cv)
+        k = 2 if a > 0.6 else 1 if a > 0.2 else 0
+        return k if cv >= 0 else -k
 
-    def _car_tilt(self, scroll: float) -> float:
-        cv = self._curve_value(scroll)
-        if cv > 0.6:
-            return self._CAR_TILT_HARD
-        if cv > 0.2:
-            return self._CAR_TILT_GENTLE
-        if cv < -0.6:
-            return -self._CAR_TILT_HARD
-        if cv < -0.2:
-            return -self._CAR_TILT_GENTLE
-        return 0.0
+    # ------------------------------------------------------------ simulation
 
-    def _project(self, pts: np.ndarray, scx: float, scy: float) -> np.ndarray:
-        x = pts[:, 0]
-        y = pts[:, 1]
-        z = pts[:, 2]
-        cz = np.maximum(z + self._CAR_CAM_D, 0.1)
-        sx = scx + self._CAR_FOCAL * x / cz
-        sy = scy - self._CAR_FOCAL * (y - self._CAR_CAM_Y) / cz
-        return np.stack([sx, sy], axis=1)
+    def _step(self, dt: float) -> None:
+        cv = self._curve_value(self._scroll)
+        factor = 1.0 - self._CORNER_SLOWDOWN * min(1.0, abs(cv))
+        # Brake lights flare while the car is slowing for a bend
+        slowing = (self._factor - factor) / dt
+        self._brake = max(self._brake - dt * 2.5, min(1.0, slowing * 4.0))
+        self._factor = factor
+        self._scroll += dt * self._SPEED * factor
+        self._obj_scroll += dt * self._OBJECT_SPEED * factor
+        self._heading += cv * dt * 30.0
+        self._fire = max(0.0, self._fire - dt * 3.5)
+        self._flick = 0.6 + 0.4 * self._rng.random_sample()
+        self._next_shift -= dt
+        if self._next_shift <= 0:
+            self._next_shift = self._rng.uniform(self._SHIFT_MIN, self._SHIFT_MAX)
+            self._fire = 1.0
 
-    def _draw_car(
-        self,
-        frame: np.ndarray,
-        w: int,
-        h: int,
-        car_x: int,
-        palette: Palette,
-        yaw_deg: float,
-        tilt_deg: float,
-    ) -> None:
-        surf = pygame.Surface((self._CAR_CANVAS_W, self._CAR_CANVAS_H), pygame.SRCALPHA)
-        scx = self._CAR_CANVAS_W / 2.0
-        scy = self._CAR_SCY
+    # --------------------------------------------------------------- palette
 
-        pri = np.array(palette.primary, dtype=np.float32)
-        sec = np.array(palette.secondary, dtype=np.float32)
+    def _build_bg(self, palette: Palette) -> None:
+        key = (palette.dim, palette.primary, palette.secondary, palette.accent, palette.highlight)
+        if key == self._bg_key:
+            return
+        self._bg_key = key
+        w, h, hz = self._w, self._h, self._hz
         dim = np.array(palette.dim, dtype=np.float32)
-        colors = {
-            "body": pri,
-            "side": pri * 0.7,
-            "top": np.clip(pri * 0.55 + 70.0, 0, 255),
-            "glass": dim * 0.45,
-            "glass_side": dim * 0.6,
-            "roof": sec,
-            "tail": np.array([255.0, 60.0, 50.0], dtype=np.float32),
-            "tire": np.array([18.0, 18.0, 18.0], dtype=np.float32),
-        }
-
-        a = math.radians(yaw_deg)
-        ca, sa = math.cos(a), math.sin(a)
-
-        def rot(pts: np.ndarray) -> np.ndarray:
-            out = pts.copy()
-            out[:, 0] = pts[:, 0] * ca + pts[:, 2] * sa
-            out[:, 2] = -pts[:, 0] * sa + pts[:, 2] * ca
-            return out
-
-        # Body box
-        HW, HL = 16.0, 24.0
-        BY0, BY1 = 3.0, 13.0
-        # Stable ground line: rear-wheel contact at yaw 0 (anchors vertical placement)
-        rear_cz = self._CAR_CAM_D - (HL - 6.0)
-        ground_ref = (
-            self._CAR_SCY + self._CAR_FOCAL * self._CAR_CAM_Y / rear_cz + self._CAR_WHEEL_R_MAX
-        )
-        body = np.array(
-            [
-                [-HW, BY0, -HL],
-                [HW, BY0, -HL],
-                [HW, BY1, -HL],
-                [-HW, BY1, -HL],
-                [-HW, BY0, HL],
-                [HW, BY0, HL],
-                [HW, BY1, HL],
-                [-HW, BY1, HL],
-            ],
-            dtype=np.float64,
-        )
-        # Cabin / greenhouse on top, set toward the rear
-        CW, CZ0, CZ1 = 12.0, -12.0, 8.0
-        CY0, CY1 = BY1, 20.0
-        cabin = np.array(
-            [
-                [-CW, CY0, CZ0],
-                [CW, CY0, CZ0],
-                [CW, CY1, CZ0],
-                [-CW, CY1, CZ0],
-                [-CW, CY0, CZ1],
-                [CW, CY0, CZ1],
-                [CW, CY1, CZ1],
-                [-CW, CY1, CZ1],
-            ],
-            dtype=np.float64,
-        )
-        body_r = rot(body)
-        cabin_r = rot(cabin)
-        bp = self._project(body_r, scx, scy)
-        cp = self._project(cabin_r, scx, scy)
-        bz = body_r[:, 2]
-        czz = cabin_r[:, 2]
-
-        # Painter's algorithm: farthest (largest z) first
-        items: list[tuple[float, str, object]] = []
-
-        def face(depth: float, idx: tuple[int, ...], verts: np.ndarray, color: np.ndarray) -> None:
-            items.append((depth, "face", ([verts[i] for i in idx], color)))
-
-        face(float(np.mean(bz[[0, 1, 2, 3]])), (0, 1, 2, 3), bp, colors["body"])
-        face(float(np.mean(bz[[4, 5, 6, 7]])), (4, 5, 6, 7), bp, colors["body"])
-        face(float(np.mean(bz[[0, 3, 7, 4]])), (0, 3, 7, 4), bp, colors["side"])
-        face(float(np.mean(bz[[1, 2, 6, 5]])), (1, 2, 6, 5), bp, colors["side"])
-        face(float(np.mean(bz[[3, 2, 6, 7]])), (3, 2, 6, 7), bp, colors["top"])
-        face(float(np.mean(czz[[0, 1, 2, 3]])), (0, 1, 2, 3), cp, colors["glass"])
-        face(float(np.mean(czz[[4, 5, 6, 7]])), (4, 5, 6, 7), cp, colors["glass"])
-        face(float(np.mean(czz[[0, 3, 7, 4]])), (0, 3, 7, 4), cp, colors["glass_side"])
-        face(float(np.mean(czz[[1, 2, 6, 5]])), (1, 2, 6, 5), cp, colors["glass_side"])
-        face(float(np.mean(czz[[3, 2, 6, 7]])), (3, 2, 6, 7), cp, colors["roof"])
-
-        # Wheels at the four corners, just outside the body
-        for wsx in (-1.0, 1.0):
-            for wsz in (-1.0, 1.0):
-                wpt = rot(np.array([[wsx * (HW + 1.0), 0.0, wsz * (HL - 6.0)]], dtype=np.float64))
-                wproj = self._project(wpt, scx, scy)[0]
-                depth = float(wpt[0, 2])
-                cz_w = max(depth + self._CAR_CAM_D, 0.1)
-                r = min(self._CAR_WHEEL_R_MAX, max(3, int(self._CAR_FOCAL * 4.5 / cz_w)))
-                items.append((depth, "wheel", (wproj, r)))
-
-        # Tail lights, just proud of the rear face (toward the camera)
-        for ttx in (-HW * 0.62, HW * 0.62):
-            tpt = rot(np.array([[ttx, BY0 + 2.5, -HL - 0.5]], dtype=np.float64))
-            tproj = self._project(tpt, scx, scy)[0]
-            depth = float(tpt[0, 2])
-            cz_t = max(depth + self._CAR_CAM_D, 0.1)
-            r = max(2, int(self._CAR_FOCAL * 2.2 / cz_t))
-            items.append((depth, "tail", (tproj, r)))
-
-        items.sort(key=lambda it: -it[0])
-
-        for _, kind, payload in items:
-            if kind == "face":
-                verts, color = payload
-                poly = [(float(v[0]), float(v[1])) for v in verts]
-                pygame.draw.polygon(surf, _to_rgb(color), poly)
-            elif kind == "wheel":
-                (cxw, cyw), rr = payload
-                pygame.draw.circle(surf, _to_rgb(colors["tire"]), (int(cxw), int(cyw)), rr)
-            elif kind == "tail":
-                (cxt, cyt), rr = payload
-                pygame.draw.circle(surf, _to_rgb(colors["tail"]), (int(cxt), int(cyt)), rr)
-
-        if abs(tilt_deg) > 0.01:
-            surf = pygame.transform.rotate(surf, tilt_deg)
-
-        # Alpha-blend the car sprite into the numpy frame
-        arr3 = pygame.surfarray.array3d(surf).transpose(1, 0, 2).astype(np.float32)
-        alpha = pygame.surfarray.array_alpha(surf).transpose(1, 0).astype(np.float32) / 255.0
-        ch2, cw2 = arr3.shape[:2]
-        x0 = car_x - cw2 // 2
-        y0 = (h - 1) - int(round(ground_ref))
-        gx, gy = np.meshgrid(np.arange(cw2) + x0, np.arange(ch2) + y0)
-        valid = (gx >= 0) & (gx < w) & (gy >= 0) & (gy < h) & (alpha > 0.0)
-        iy, ix = np.where(valid)
-        if iy.size:
-            a_ = alpha[iy, ix][:, None]
-            frame[gy[iy, ix], gx[iy, ix]] = (
-                frame[gy[iy, ix], gx[iy, ix]] * (1.0 - a_) + arr3[iy, ix] * a_
-            )
-
-    def __call__(self, t: float, w: int, h: int, palette: Palette) -> np.ndarray:
-        if self._w != w or self._h != h:
-            self._w, self._h = w, h
-            self._init_objects(w, h)
-
         pri = np.array(palette.primary, dtype=np.float32)
         sec = np.array(palette.secondary, dtype=np.float32)
         acc = np.array(palette.accent, dtype=np.float32)
         hi = np.array(palette.highlight, dtype=np.float32)
-        dim = np.array(palette.dim, dtype=np.float32)
 
-        frame = np.zeros((h, w, 3), dtype=np.float32)
-        horizon = self._HORIZON
-        if self._last_t is None:
-            self._last_t = t
-        dt = max(0.0, t - self._last_t)
+        def mix(base, col, k: float = 0.2) -> np.ndarray:
+            return np.array(base, dtype=np.float32) * (1 - k) + col * k
+
+        # Sky: deep violet overhead to a hot magenta haze at the horizon
+        bg = np.zeros((h, w, 3), dtype=np.float32)
+        top = mix((6, 3, 20), dim, 0.3)
+        low = mix((150, 30, 100), acc * 0.5 + sec * 0.5, 0.25)
+        if hz > 0:
+            f = (np.arange(hz, dtype=np.float32) / hz)[:, None] ** 1.8
+            bg[:hz] = (top * (1 - f) + low * f)[:, None, :]
+            # Banded sun sitting on the horizon, with a soft halo
+            R = hz * 0.95
+            cx, cy = w * 0.5, float(hz)
+            yy = np.arange(hz, dtype=np.float32)[:, None] + 0.5
+            xx = np.arange(w, dtype=np.float32)[None, :] + 0.5
+            d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+            v = np.clip((yy - (cy - R)) / R, 0, 1)  # 0 at the top of the sun, 1 at the horizon
+            sun_top = mix((255, 236, 120), hi, 0.25)
+            sun_mid = mix((255, 120, 60), sec, 0.25)
+            sun_low = mix((240, 40, 130), acc, 0.25)
+            g = np.where(
+                v[..., None] < 0.5,
+                sun_top + (sun_mid - sun_top) * (v[..., None] * 2),
+                sun_mid + (sun_low - sun_mid) * ((v[..., None] - 0.5) * 2),
+            )
+            band = v * 6.0
+            gap = (v > 0.42) & ((band - np.floor(band)) < (v - 0.42) * 1.1)
+            disc = (d <= R) & ~gap
+            halo = np.exp(-np.maximum(0, d - R) / max(1.0, R * 0.5)) * (d > R)
+            bg[:hz] += halo[..., None] * (sun_low * 0.35)
+            bg[:hz] = np.where(disc[..., None], g, bg[:hz])
+        self._bg = bg
+
+        # Mountain textures (wrap-padded), neon rim along each ridge
+        L = self._L
+
+        def ridge(heights: np.ndarray, base, rim_col, k_rim: float):
+            tex = np.zeros((hz + 1, L + w, 3), dtype=np.float32)
+            msk = np.zeros((hz + 1, L + w), dtype=bool)
+            if hz <= 0:
+                return tex, msk
+            hh = np.concatenate([heights, heights[:w]])
+            top_y = (hz - hh).astype(np.int32)
+            y = np.arange(hz + 1)[:, None]
+            msk[:] = y >= top_y[None, :]
+            shade = np.clip((y - top_y[None, :]) / max(1.0, hz * 0.5), 0, 1)
+            col = base[None, None, :] * (1.0 - 0.5 * shade[..., None])
+            tex[:] = col
+            rim = y == top_y[None, :]
+            tex[rim] = rim_col * k_rim
+            return tex, msk
+
+        self._far_tex = ridge(
+            self._far_h, mix((50, 16, 76), sec), mix((255, 60, 200), acc, 0.3), 0.7
+        )
+        self._near_tex = ridge(
+            self._near_h, mix((18, 6, 32), dim), mix((120, 220, 255), pri, 0.3), 0.6
+        )
+
+        # Ground and road colours
+        self._ground = mix((14, 4, 26), dim)
+        self._haze = low * 0.55
+        self._grid_col = mix((255, 40, 210), sec, 0.3) * 0.6
+        self._asphalt = (mix((34, 30, 46), dim), mix((40, 36, 54), dim))
+        self._rumble = (mix((220, 30, 70), pri, 0.25), mix((225, 225, 235), hi))
+        self._lane_col = mix((235, 235, 225), hi)
+        self._star_col = mix((255, 255, 255), hi)
+        self._palm_col = mix((10, 4, 18), dim)
+        self._palm_rim = mix((255, 80, 150), acc, 0.3) * 0.45
+        self._pole_col = mix((60, 56, 76), dim)
+
+        # Car colours, tinted strongly by the palette
+        # Paint: the palette's most vivid (warmest on a tie) colour over a red base
+        def vivid(c: np.ndarray) -> float:
+            return float(c.max() - c.min()) + 0.25 * float(c.max()) + 0.1 * float(c[0])
+
+        paint = max((pri, sec, acc), key=vivid)
+        body = mix((205, 35, 60), paint, 0.45)
+        if body.max() < 150:
+            body = body * (150.0 / max(1.0, float(body.max())))
+        lut = np.zeros((len(_MATS), 3), dtype=np.float32)
+        glass = mix((16, 12, 30), dim, 0.3)
+        lut[_M["tire"]] = (14, 14, 18)
+        lut[_M["tire_hi"]] = (36, 36, 42)
+        lut[_M["body_dark"]] = body * 0.42
+        lut[_M["body"]] = body
+        lut[_M["body_hi"]] = np.minimum(255, body * 1.2 + 40)
+        lut[_M["side"]] = body * 0.78
+        lut[_M["trim"]] = (8, 8, 12)
+        lut[_M["glass"]] = glass
+        lut[_M["glass_hi"]] = glass + mix((120, 110, 160), hi) * 0.5
+        lut[_M["tail"]] = (160, 18, 30)
+        lut[_M["tail_hot"]] = (255, 70, 70)
+        lut[_M["plate"]] = (190, 188, 172)
+        lut[_M["exhaust"]] = (120, 120, 130)
+        lut[_M["exhaust_in"]] = (10, 10, 10)
+        alpha = np.ones(len(_MATS), dtype=np.float32)
+        alpha[0] = 0.0
+        alpha[_M["shadow"]] = 0.6
+        self._car = {k: (lut[m], alpha[m]) for k, m in self._mats.items()}
+
+        s = max(0.3, self._s)
+        self._tail_glow = glow_kernel(max(2, int(10 * s)), (255, 30, 40), 3.5 * s)
+        self._fire_glow = glow_kernel(max(2, int(8 * s)), (255, 130, 30), 2.6 * s)
+        self._fire_core = glow_kernel(max(1, int(3 * s)), (255, 240, 180), 1.2 * s)
+        lamp = mix((255, 200, 150), acc, 0.3)
+        self._lamp_glows = [glow_kernel(r, lamp, r * 0.4) for r in range(1, 15)]
+
+    # ------------------------------------------------------------------ draw
+
+    def __call__(self, t: float, w: int, h: int, palette: Palette) -> np.ndarray:
+        if w != self._w or h != self._h:
+            self._init(w, h)
+        if self._last_t is None or t < self._last_t:
+            dt = 1 / 30
+        else:
+            dt = min(0.1, t - self._last_t)
         self._last_t = t
-        curve_now = self._curve_value(self._scroll)
-        factor = 1.0 - self._CORNER_SLOWDOWN * min(1.0, abs(curve_now))
-        self._scroll += dt * self._SPEED * factor
-        self._obj_scroll += dt * self._OBJECT_SPEED * factor
-        scroll = self._scroll
-        obj_scroll = self._obj_scroll
+        if dt > 0:
+            self._step(dt)
+        self._build_bg(palette)
 
-        # Sky gradient
-        sky_blend = np.linspace(0, 1, horizon)[:, np.newaxis, np.newaxis]
-        sky_colors = dim * (1 - sky_blend) + sec * sky_blend * 0.4
-        frame[:horizon, :] = sky_colors
+        frame = self._bg.copy()
+        self._draw_sky(frame, t)
+        centers = self._draw_road(frame)
+        self._draw_objects(frame, centers)
+        self._draw_car(frame)
+        return np.clip(frame, 0, 255).astype(np.uint8)
 
-        grass_light = np.array([20, 70, 20], dtype=np.float32)
-        grass_dark = np.array([10, 45, 10], dtype=np.float32)
-        road_color = np.array([45, 45, 55], dtype=np.float32)
-        road_light = np.array([60, 60, 72], dtype=np.float32)
-        rumble_light = np.array([220, 50, 50], dtype=np.float32)
-        rumble_dark = np.array([220, 220, 220], dtype=np.float32)
+    def _draw_sky(self, frame: np.ndarray, t: float) -> None:
+        hz, w = self._hz, self._w
+        if hz <= 0:
+            return
+        tw = 0.6 + 0.4 * np.sin(t * 2.3 + self._star_ph)
+        frame[self._star_y, self._star_x] += self._star_col * (self._star_b * tw * 0.8)[:, None]
+        for (tex, msk), k in ((self._far_tex, 0.15), (self._near_tex, 0.35)):
+            o = int(self._heading * k) % self._L
+            np.copyto(frame[: hz + 1], tex[:, o : o + w], where=msk[:, o : o + w, None])
 
-        # ---- Road core: hyperbolic perspective + smooth stripe scroll ----
-        road_ys = np.arange(horizon + 1, h)
-        depth = (road_ys - horizon).astype(np.float32)
-        span = float(h - 1 - horizon)
+    def _draw_road(self, frame: np.ndarray) -> np.ndarray:
+        h, w, hz = self._h, self._w, self._hz
+        n = h - 1 - hz
+        if n <= 0:
+            return np.full(1, w / 2.0, dtype=np.float32)
+        depth = np.arange(1, n + 1, dtype=np.float32)
+        span = float(n)
         world_z = self._CAMERA_C / depth
         scale = depth / span
-        half_w = (self._ROAD_HALF_BOTTOM * scale).astype(np.int32)
-        rumble_w = np.maximum(
-            1, (self._ROAD_HALF_BOTTOM * self._RUMBLE_FRACTION * scale + 1).astype(np.int32)
-        )
-        rumble_half = half_w + rumble_w
+        half = self._road_half * scale
+        rumble = half + np.maximum(1.0, self._road_half * self._RUMBLE_FRACTION * scale + 1)
+        a = (world_z + self._scroll) * self._STRIPE_DENSITY
+        seg = (np.floor(a).astype(np.int64) % 2).astype(bool)
 
-        seg = ((world_z + scroll) * self._STRIPE_DENSITY).astype(np.int32) % 2
+        cv = self._curve_value(self._scroll) * self._CURVE_STRENGTH * (w / 768.0)
+        k = np.arange(n, dtype=np.float32)
+        centers = (w / 2 + cv * k * (k + 1) / 2.0)[::-1]
 
-        curve_val = self._curve_value(scroll) * self._CURVE_STRENGTH
-        n_rows = len(road_ys)
-        k = np.arange(n_rows, dtype=np.float32)
-        curve_offsets = curve_val * k * (k + 1) / 2.0
-        curve_offsets = curve_offsets[::-1]
-        road_centers = w / 2 + curve_offsets
+        dx = np.arange(w, dtype=np.float32)[None, :] - centers[:, None]
+        adx = np.abs(dx)
+        road = adx < half[:, None]
+        rum = ~road & (adx < rumble[:, None])
 
-        xs = np.arange(w)[np.newaxis, :]
-        centers_col = road_centers[:, np.newaxis]
-        half_col = half_w[:, np.newaxis]
-        rumble_half_col = rumble_half[:, np.newaxis]
+        # Ground: dark, hazy towards the horizon, with a scrolling neon grid
+        fog = ((1.0 - scale) ** 3)[:, None]
+        region = np.empty((n, w, 3), dtype=np.float32)
+        region[:] = (self._ground + self._haze * fog)[:, None, :]
+        sp = self._GRID * (w / 768.0) * scale
+        u = dx / np.maximum(sp, 1e-3)[:, None]
+        vfade = np.clip((sp - 3.0) / 8.0, 0.0, 1.0)
+        # A line through the vanishing point moves |dx|/depth px per row; widen
+        # it by that much so it stays solid instead of breaking into dots
+        hw = 0.5 + 0.5 * adx / depth[:, None]
+        dist = np.abs(u - np.round(u)) * sp[:, None]
+        vline = np.clip(hw + 0.5 - dist, 0.0, 1.0) / hw**0.5
+        ga = a * 0.5  # one cross line every other stripe
+        ga_next = np.append(ga[1:], 2 * ga[-1] - ga[-2]) if n > 1 else ga - 0.1
+        dga = ga - ga_next
+        hline = np.floor(ga) != np.floor(ga_next)
+        hint = np.where(dga < 0.5, hline * 1.0, 0.0)
+        grid = np.maximum(vline * vfade[:, None], hint[:, None]) * (0.25 + 0.75 * scale)[:, None]
+        grid *= ~road & ~rum
+        region += grid[..., None] * self._grid_col
 
-        dxs = np.abs(xs - centers_col)
-        road_mask = dxs < half_col
-        rumble_mask = (dxs >= half_col) & (dxs < rumble_half_col)
-        grass_mask = ~road_mask & ~rumble_mask
+        a0, a1 = self._asphalt
+        road_rows = np.where(seg[:, None], a1, a0) + self._haze * fog * 0.6
+        np.copyto(region, road_rows[:, None, :], where=road[..., None])
+        r0, r1 = self._rumble
+        rum_rows = np.where(seg[:, None], r1, r0) * (0.45 + 0.55 * scale[:, None])
+        np.copyto(region, rum_rows[:, None, :], where=rum[..., None])
+        lw = np.maximum(0.5, 3.0 * scale * (w / 768.0))[:, None]
+        lane = (np.abs(adx - half[:, None] / 3.0) < lw) & ~seg[:, None]
+        lane |= np.abs(adx - (half[:, None] - 2 * lw)) < lw * 0.6
+        lane &= road
+        lane_c = self._lane_col * (0.4 + 0.6 * scale)[:, None]
+        np.copyto(region, lane_c[:, None, :], where=lane[..., None])
+        frame[hz + 1 :] = region
+        # Glowing horizon line
+        frame[hz] += self._haze * 0.9
+        return centers
 
-        seg_col = seg[:, np.newaxis, np.newaxis]
-        road_px = np.where(seg_col, road_light, road_color)
-        grass_px = np.where(seg_col, grass_light, grass_dark)
-        rumble_px = np.where(seg_col, rumble_dark, rumble_light)
-
-        road_region = np.zeros((n_rows, w, 3), dtype=np.float32)
-        road_region = np.where(road_mask[:, :, np.newaxis], road_px, road_region)
-        road_region = np.where(rumble_mask[:, :, np.newaxis], rumble_px, road_region)
-        road_region = np.where(grass_mask[:, :, np.newaxis], grass_px, road_region)
-        frame[horizon + 1 : h, :] = road_region
-
-        # Center dashes (synced to seg==0)
-        dash_active = (seg == 0)[:, np.newaxis]
-        dash_w_px = np.maximum(2, (5 * scale + 0.5).astype(np.int32))[:, np.newaxis]
-        dash_pixel_mask = dash_active & (dxs < dash_w_px)
-        frame[horizon + 1 : h, :] = np.where(
-            dash_pixel_mask[:, :, np.newaxis], hi * 0.85, frame[horizon + 1 : h, :]
-        )
-
-        car_x = int(w / 2 - self._curve_value(scroll) * 38)
-
-        # Mountains - vectorized
-        for mx, mw, mh in self._mountains:
-            px = (mx - scroll * 0.1) % (w * 2)
-            if px > w + mw:
-                px -= w * 2
-            if px + mw < 0 or px > w:
+    def _draw_objects(self, frame: np.ndarray, centers: np.ndarray) -> None:
+        h, w, hz = self._h, self._w, self._hz
+        n = h - 1 - hz
+        if n <= 0:
+            return
+        span = float(n)
+        wk = w / 768.0
+        items = []
+        for kind, z0, side, lat, ht in self._objs:
+            z = (z0 - self._obj_scroll) % self._RECYCLE_RANGE + self._NEAR_CLIP
+            depth = self._CAMERA_C / z
+            if depth < 0.6:
                 continue
-            x0 = max(0, int(px))
-            x1 = min(w, int(px + mw))
-            if x0 >= x1:
+            items.append((depth, kind, side, lat, ht))
+        items.sort(key=lambda it: it[0])
+        for depth, kind, side, lat, ht in items:
+            sc = depth / span
+            yb = hz + int(depth)
+            row = min(n - 1, max(0, int(depth) - 1))
+            half = self._road_half * sc
+            edge = half + max(1.0, self._road_half * self._RUMBLE_FRACTION * sc)
+            x = int(centers[row] + side * (edge + (3 + lat) * sc * wk * 1.5))
+            H = int(ht * sc * self._s)
+            if H < 2:
                 continue
-            peak_x = int(px + mw / 2)
-            xs_arr = np.arange(x0, x1)
-            ys_arr = np.arange(horizon)
-            xs_grid, ys_grid = np.meshgrid(xs_arr, ys_arr)
-            dist_g = np.abs(xs_grid - peak_x) / (mw / 2)
-            height_profile = (horizon - mh * (1 - dist_g)).astype(int)
-            mask = ys_grid >= height_profile
-            if not np.any(mask):
-                continue
-            blend = ((horizon - ys_arr) / horizon)[:, np.newaxis]
-            c = dim * 0.3 + pri * 0.3 * (1 - blend)
-            ys_m, xs_m = np.where(mask)
-            frame[ys_m, xs_m] = frame[ys_m, xs_m] * 0.3 + c[ys_m] * 0.7
+            if kind == "palm":
+                self._blit_palm(frame, x, yb, H, side)
+            else:
+                self._draw_lamp(frame, x, yb, H, side, sc)
 
-        # Hills - vectorized
-        for hx, hw, hh in self._hills:
-            px = (hx - scroll * 0.25) % (w * 2)
-            if px > w + hw:
-                px -= w * 2
-            if px + hw < 0 or px > w:
-                continue
-            x0 = max(0, int(px))
-            x1 = min(w, int(px + hw))
-            if x0 >= x1:
-                continue
-            peak_x = int(px + hw / 2)
-            xs_arr = np.arange(x0, x1)
-            ys_arr = np.arange(horizon)
-            xs_grid, ys_grid = np.meshgrid(xs_arr, ys_arr)
-            dist_g = np.abs(xs_grid - peak_x) / (hw / 2)
-            height_profile = (horizon - hh * (1 - dist_g**2)).astype(int)
-            mask = ys_grid >= height_profile
-            if not np.any(mask):
-                continue
-            c = grass_dark * 0.8 + dim * 0.2
-            ys_m, xs_m = np.where(mask)
-            frame[ys_m, xs_m] = frame[ys_m, xs_m] * 0.5 + c * 0.5
+    def _blit_palm(self, frame: np.ndarray, x: int, yb: int, H: int, side: int) -> None:
+        key = (H, side)
+        pr = self._palms.get(key)
+        if pr is None:
+            pr = _palm(H, side)
+            if len(self._palms) < 400:
+                self._palms[key] = pr
+        mask, rim = pr
+        ph, pw = mask.shape
+        x0, y0 = x - pw // 2, yb - ph
+        h, w = frame.shape[:2]
+        fx0, fy0, fx1, fy1 = max(0, x0), max(0, y0), min(w, x0 + pw), min(h, y0 + ph)
+        if fx1 <= fx0 or fy1 <= fy0:
+            return
+        m = mask[fy0 - y0 : fy1 - y0, fx0 - x0 : fx1 - x0]
+        r = rim[fy0 - y0 : fy1 - y0, fx0 - x0 : fx1 - x0]
+        reg = frame[fy0:fy1, fx0:fx1]
+        np.copyto(reg, self._palm_col, where=m[..., None])
+        reg += r[..., None] * self._palm_rim
 
-        # Trees - depth-based projection toward camera
-        tree_colors = [
-            np.array([30, 100, 30], dtype=np.float32),
-            np.array([20, 80, 20], dtype=np.float32),
-            np.array([40, 120, 40], dtype=np.float32),
-        ]
-        trunk_color = np.array([60, 40, 20], dtype=np.float32)
-        for tree in self._trees:
-            current_z = (tree["world_z"] - obj_scroll) % self._RECYCLE_RANGE + self._NEAR_CLIP
-            depth = self._CAMERA_C / current_z
-            if depth < 0.5:
-                continue
-            t_scale = depth / span
-            y_base = int(horizon + depth)
-            if y_base < horizon + 1:
-                continue
+    def _draw_lamp(self, frame: np.ndarray, x: int, yb: int, H: int, side: int, sc: float) -> None:
+        h, w = frame.shape[:2]
+        pw = max(1, int(round(1.6 * sc * self._s)))
+        y0 = yb - H
+        arm = max(1, int(round(H * 0.28)))
+        ax = x - side * arm  # the arm reaches out over the road
+        ys, ye = max(0, y0), min(h, yb)
+        px0, px1 = max(0, x - pw // 2), min(w, x - pw // 2 + pw)
+        if ys < ye and px0 < px1:
+            frame[ys:ye, px0:px1] = self._pole_col
+        lo, hi_ = sorted((x, ax))
+        lo, hi_ = max(0, lo), min(w, hi_ + 1)
+        if 0 <= y0 < h and lo < hi_:
+            frame[y0 : min(h, y0 + pw), lo:hi_] = self._pole_col
+        r = min(len(self._lamp_glows), max(1, int(round(5 * sc * self._s + 1))))
+        add_kernel(frame, self._lamp_glows[r - 1], ax, y0 + pw, 1.0)
+        if 0 <= y0 + pw < h and 0 <= ax < w:
+            frame[y0 + pw, ax] += 120.0
 
-            depth_clamped = min(depth, span)
-            dfb = span - depth_clamped
-            t_curve = curve_val * dfb * (dfb + 1) / 2.0
-            t_center = w / 2 + t_curve
-            t_half = self._ROAD_HALF_BOTTOM * t_scale
-            t_rumble = t_half + max(1, self._ROAD_HALF_BOTTOM * self._RUMBLE_FRACTION * t_scale)
-            tree_x = int(t_center + tree["side"] * (t_rumble + 3 + tree["lateral"] * t_scale))
-
-            th = int(tree["height"] * t_scale)
-            if th < 2:
-                continue
-            tw = int(th * 0.6)
-            trunk_h = max(1, int(th * 0.3))
-            trunk_w = max(1, int(tw * 0.2))
-            trunk_y0 = max(0, y_base - trunk_h)
-            trunk_y1 = min(h, y_base)
-            trunk_x0 = max(0, tree_x - trunk_w)
-            trunk_x1 = min(w, tree_x + trunk_w + 1)
-            if trunk_y0 < trunk_y1 and trunk_x0 < trunk_x1:
-                frame[trunk_y0:trunk_y1, trunk_x0:trunk_x1] = trunk_color
-            foliage_h = th - trunk_h
-            if foliage_h > 0:
-                fy0 = max(0, y_base - th)
-                fy1 = min(h, y_base - trunk_h)
-                fx0 = max(0, tree_x - tw)
-                fx1 = min(w, tree_x + tw + 1)
-                if fy0 < fy1 and fx0 < fx1:
-                    frame[fy0:fy1, fx0:fx1] = tree_colors[tree["color_idx"]]
-
-        # Signs - depth-based projection toward camera
-        post_color = np.array([100, 100, 100], dtype=np.float32)
-        for sign in self._signs:
-            current_z = (sign["world_z"] - obj_scroll) % self._RECYCLE_RANGE + self._NEAR_CLIP
-            depth = self._CAMERA_C / current_z
-            if depth < 0.5:
-                continue
-            s_scale = depth / span
-            y_base = int(horizon + depth)
-            if y_base < horizon + 1:
-                continue
-
-            depth_clamped = min(depth, span)
-            dfb = span - depth_clamped
-            s_curve = curve_val * dfb * (dfb + 1) / 2.0
-            s_center = w / 2 + s_curve
-            s_half = self._ROAD_HALF_BOTTOM * s_scale
-            s_rumble = s_half + max(1, self._ROAD_HALF_BOTTOM * self._RUMBLE_FRACTION * s_scale)
-            sign_x = int(s_center + sign["side"] * (s_rumble + 2 + sign["lateral"] * s_scale))
-
-            sh = int(sign["height"] * s_scale)
-            sw = int(sign["width"] * s_scale)
-            if sh < 2 or sw < 2:
-                continue
-            post_h = int(sh * 1.5)
-            post_w = max(1, int(sw * 0.15))
-            py0 = max(0, y_base - post_h)
-            py1 = min(h, y_base)
-            px0 = max(0, sign_x - post_w)
-            px1 = min(w, sign_x + post_w + 1)
-            if py0 < py1 and px0 < px1:
-                frame[py0:py1, px0:px1] = post_color
-            by0 = max(0, y_base - post_h - sh)
-            by1 = min(h, y_base - post_h)
-            bx0 = max(0, sign_x - sw)
-            bx1 = min(w, sign_x + sw + 1)
-            if by0 < by1 and bx0 < bx1:
-                frame[by0 : by0 + 2, bx0:bx1] = hi
-                frame[by1 - 2 : by1, bx0:bx1] = hi
-                frame[by0:by1, bx0 : bx0 + 2] = hi
-                frame[by0:by1, bx1 - 2 : bx1] = hi
-                iy0, iy1 = by0 + 2, by1 - 2
-                ix0, ix1 = bx0 + 2, bx1 - 2
-                if iy0 < iy1 and ix0 < ix1:
-                    frame[iy0:iy1, ix0:ix1] = acc
-
-        # Car - 3D box-car that yaws into curves, with a subtle lean
-        self._draw_car(
-            frame,
-            w,
-            h,
-            car_x,
-            palette,
-            self._car_yaw(scroll),
-            self._car_tilt(scroll),
-        )
-
-        return np.clip(frame, 0, 255).astype(np.uint8)
+    def _draw_car(self, frame: np.ndarray) -> None:
+        h, w = frame.shape[:2]
+        if h < 12 or w < 24:
+            return
+        cv = self._curve_value(self._scroll)
+        k = self._yaw_step(cv)
+        rgb, alpha = self._car[k]
+        ch, cw = alpha.shape
+        bob = 1 if math.sin(self._scroll * 0.41) > 0.9 else 0
+        cx = int(w / 2 - cv * 38 * (w / 768.0))
+        x0, y0 = cx - cw // 2, h - ch - bob
+        fx0, fy0, fx1, fy1 = max(0, x0), max(0, y0), min(w, x0 + cw), min(h, y0 + ch)
+        if fx1 <= fx0 or fy1 <= fy0:
+            return
+        a = alpha[fy0 - y0 : fy1 - y0, fx0 - x0 : fx1 - x0, None]
+        reg = frame[fy0:fy1, fx0:fx1]
+        reg += (rgb[fy0 - y0 : fy1 - y0, fx0 - x0 : fx1 - x0] - reg) * a
+        # Taillight glow (brighter under braking) and exhaust pops
+        s = self._s
+        rf = cx - k * 3.0 * s
+        ty = y0 + int(13 * s)
+        g = 0.35 + 0.75 * self._brake
+        for side in (-1, 1):
+            add_kernel(frame, self._tail_glow, int(rf + side * 30 * s), ty, g)
+        if self._fire > 0:
+            f = self._fire * self._flick
+            ey = y0 + int(23 * s)
+            for side in (-1, 1):
+                ex = int(rf + side * 14 * s)
+                add_kernel(frame, self._fire_glow, ex, ey + 1, f)
+                add_kernel(frame, self._fire_core, ex, ey, f)
 
 
 outrun = _OutrunEffect()

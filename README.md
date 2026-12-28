@@ -140,7 +140,7 @@ Digital rain of glowing glyphs in two depths. Columns of angular, procedurally g
 
 ![outrun](docs/screenshots/outrun.png)
 
-Retro rear-view racing with parallax road curves, roadside trees and signs. Tags: `game`, `retro`, `energetic`, `nostalgic`. Palette: `sunset`.
+A night drive down a synthwave highway. A generic sports car seen from behind races towards a banded sunset sun under a starry sky, past neon-rimmed mountains, palm silhouettes and lamp posts, over a glowing grid. The road swings left and right; the car turns into each bend, showing its flank, with its brake lights flaring as it slows for the corner. Every so often it shifts gear with a pop of exhaust flame. Tags: `game`, `retro`, `energetic`, `nostalgic`. Palette: `sunset`.
 
 ### Plasma
 
