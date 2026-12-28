@@ -147,16 +147,6 @@ class _SolarEffect(Effect):
         self._mix = mix
         space = mix((3, 3, 8), dim, 0.4)
         bg = np.broadcast_to(space, (h, w, 3)).copy()
-        # Orbits as faint dotted ellipses
-        orbit = mix((22, 24, 34), hi, 0.12)
-        for _, au, *_ in _PLANETS:
-            n = int(self._dscale * math.sqrt(au) * 2.2) + 8
-            th = np.linspace(0, math.tau, n, endpoint=False)
-            x, y, d = self._project(au, th)
-            xi, yi = x.astype(np.int32), y.astype(np.int32)
-            m = (xi >= 0) & (xi < w) & (yi >= 0) & (yi < h)
-            f = (0.5 + 0.5 * d[m])[:, None]
-            bg[yi[m], xi[m]] = np.maximum(bg[yi[m], xi[m]], orbit * (0.45 + 0.55 * f))
         self._bg = bg.astype(np.float32)
         self._star_col = mix((220, 225, 255), hi, 0.25)
         self._sun_hot = mix((255, 236, 170), acc * 0.4 + hi * 0.6, 0.2)
