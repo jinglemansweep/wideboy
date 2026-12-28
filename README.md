@@ -26,7 +26,7 @@ Attack helicopter strike run through a sunset desert canyon: parallax mesas, cha
 
 ![asteroids](docs/screenshots/asteroids.png)
 
-Retro vector asteroids game. Tags: `game`, `retro`, `energetic`. Palette: `mono`.
+A mining ship working an asteroid field. Solid, cratered rocks tumble through space under a distant star while a small ship steers among them, playing its mining laser across one until it glows red-hot and cracks apart into smaller rocks. The smallest shatter into glowing ore crystals, which the ship reels in with a tractor beam to fill its hold. Rocks that drift into the ship bounce off its shield in a flash, and fresh rocks drift in as the field is cleared. Tags: `game`, `retro`, `energetic`. Palette: `neon`.
 
 ### Aurora
 

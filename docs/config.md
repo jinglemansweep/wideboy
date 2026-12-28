@@ -181,7 +181,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
 | airwolf | energetic, game, nostalgic | sunset |
-| asteroids | energetic, game, retro | mono |
+| asteroids | energetic, game, retro | neon |
 | aurora | calm, dark, nature | neon |
 | boids | calm, nature, particle | sunset |
 | breakout | energetic, game, retro | neon |
