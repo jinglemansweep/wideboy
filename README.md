@@ -146,7 +146,7 @@ Retro rear-view racing with parallax road curves, roadside trees and signs. Tags
 
 ![plasma](docs/screenshots/plasma.png)
 
-Classic plasma colour cycling. Tags: `abstract`, `calm`. Palette: `neon`.
+Demoscene plasma: two warped sine sheets and rings from two hotspots wandering on Lissajous paths, run through a cycling palette with thin bright contour filaments. Every few seconds a hotspot pulses, its rings surging outwards while the palette races. Tags: `abstract`, `calm`. Palette: `neon`.
 
 ### Polyhedrons
 
