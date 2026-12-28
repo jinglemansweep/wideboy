@@ -20,8 +20,20 @@ os.environ["SDL_VIDEO_CENTERED"] = "1"
 
 logger = logging.getLogger(__name__)
 
-_BG_ERROR_LOG_INTERVAL = 60.0  # seconds between logged background tracebacks
-_last_bg_error = -_BG_ERROR_LOG_INTERVAL
+_ERROR_LOG_INTERVAL = 60.0  # seconds between logged tracebacks from one source
+_last_error: dict[str, float] = {}
+
+
+def _log_throttled(key: str, message: str) -> None:
+    """Log the current exception, at most once per interval for ``key``.
+
+    A persistently failing effect or widget must not flood the journal at
+    full fps.
+    """
+    now = time.monotonic()
+    if now - _last_error.get(key, -_ERROR_LOG_INTERVAL) >= _ERROR_LOG_INTERVAL:
+        _last_error[key] = now
+        logger.exception(message)
 
 
 def _setup_logging(level_name: str) -> None:
@@ -99,24 +111,21 @@ def _start_mqtt(settings: Settings, controller: DisplayController):
 def _render_frame(
     screen: pygame.Surface, controller: DisplayController, ha_service: Any, dt: float
 ) -> None:
-    global _last_bg_error
     state = controller.state
     screen.fill((0, 0, 0))
     if not state.power:
         return
 
-    # A buggy effect must not take down the whole display: drop the
-    # background for this frame and keep going. Throttle the log so a
-    # persistently failing effect doesn't flood the journal at full fps.
+    # A buggy effect or widget must not take down the whole display: skip
+    # it for this frame and keep going.
+    if state.palette_clock is not None:
+        state.palette_clock.update(dt)
     try:
         state.background.update(dt)
         state.background.render(screen)
     except Exception:
         screen.fill((0, 0, 0))
-        now = time.monotonic()
-        if now - _last_bg_error >= _BG_ERROR_LOG_INTERVAL:
-            _last_bg_error = now
-            logger.exception("Background render failed; skipping frame")
+        _log_throttled("background", "Background render failed; skipping frame")
 
     bg_level = state.brightness.background_level
     if bg_level < 1.0:
@@ -126,12 +135,20 @@ def _render_frame(
     if ha_service and state.tile_grids:
         snapshot = ha_service.snapshot
         for grid in state.tile_grids:
-            grid.set_state(snapshot)
+            try:
+                grid.set_state(snapshot)
+            except Exception:
+                _log_throttled(f"state:{id(grid)}", "Tile grid state update failed")
 
     fg_level = state.brightness.foreground_level
     for widget in state.widgets:
-        widget.update(dt)
-        widget.render(screen, brightness=fg_level)
+        try:
+            widget.update(dt)
+            widget.render(screen, brightness=fg_level)
+        except Exception:
+            _log_throttled(
+                f"widget:{id(widget)}", f"{type(widget).__name__} failed; skipping it this frame"
+            )
 
 
 async def run_loop(

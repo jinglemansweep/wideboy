@@ -79,7 +79,7 @@ def test_resolver_default():
     defs = {"neon": Palette(primary=(1, 2, 3))}
     config = PaletteConfig(default="neon", fade_seconds=1.0)
     resolver = PaletteResolver(PaletteClock(definitions=defs, config=config), config.default)
-    resolver.update(0.1, datetime(2026, 1, 1, 12, 0))
+    resolver.clock.update(0.1, datetime(2026, 1, 1, 12, 0))
     assert resolver.palette.primary == (1.0, 2.0, 3.0)
 
 
@@ -94,14 +94,14 @@ def test_resolver_switches_on_rule():
     )
     resolver = PaletteResolver(PaletteClock(definitions=defs, config=config), config.default)
 
-    resolver.update(0.0, datetime(2026, 1, 1, 12, 0))
+    resolver.clock.update(0.0, datetime(2026, 1, 1, 12, 0))
     assert resolver.palette.primary == (0.0, 0.0, 255.0)
 
-    resolver.update(0.0, datetime(2026, 1, 1, 21, 0))
-    resolver.update(0.1, datetime(2026, 1, 1, 21, 0))
+    resolver.clock.update(0.0, datetime(2026, 1, 1, 21, 0))
+    resolver.clock.update(0.1, datetime(2026, 1, 1, 21, 0))
     assert resolver.palette.primary != (0.0, 0.0, 255.0)
 
-    resolver.update(2.0, datetime(2026, 1, 1, 21, 0))
+    resolver.clock.update(2.0, datetime(2026, 1, 1, 21, 0))
     assert resolver.palette.primary == (30.0, 30.0, 30.0)
 
 
@@ -116,17 +116,17 @@ def test_resolver_crossfade():
     )
     resolver = PaletteResolver(PaletteClock(definitions=defs, config=config), config.default)
 
-    resolver.update(0.0, datetime(2026, 1, 1, 12, 0))
+    resolver.clock.update(0.0, datetime(2026, 1, 1, 12, 0))
     assert resolver.palette.primary == (0.0, 0.0, 0.0)
 
-    resolver.update(0.0, datetime(2026, 1, 1, 21, 0))
+    resolver.clock.update(0.0, datetime(2026, 1, 1, 21, 0))
     assert resolver.palette.primary == (0.0, 0.0, 0.0)
 
-    resolver.update(1.0, datetime(2026, 1, 1, 21, 0))
+    resolver.clock.update(1.0, datetime(2026, 1, 1, 21, 0))
     r, g, b = resolver.palette.primary
     assert 40.0 < r < 60.0
 
-    resolver.update(1.0, datetime(2026, 1, 1, 21, 0))
+    resolver.clock.update(1.0, datetime(2026, 1, 1, 21, 0))
     assert resolver.palette.primary == (100.0, 100.0, 100.0)
 
 
@@ -162,7 +162,7 @@ def test_shared_clock_no_flash_on_effect_change():
     resolver_neon = PaletteResolver(clock, "neon")
     resolver_ocean = PaletteResolver(clock, "ocean")
 
-    resolver_neon.update(0.0, datetime(2026, 1, 1, 22, 0))
+    clock.update(0.0, datetime(2026, 1, 1, 22, 0))
 
     assert resolver_neon.palette.primary == (30.0, 30.0, 30.0)
     assert resolver_ocean.palette.primary == (30.0, 30.0, 30.0)

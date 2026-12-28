@@ -40,10 +40,16 @@ def _build_tile_grid(position, settings: dict) -> TileGridWidget:
 def build_background(
     scene: SceneDef,
     palette_definitions: dict[str, Palette] | None = None,
+    palette_clock: PaletteClock | None = None,
 ) -> Background:
+    """Build the scene's background.
+
+    Every procedural background resolves its palette against one shared
+    ``palette_clock``; the caller ticks it once per frame.
+    """
     bg_types = _get_background_types()
     defs = palette_definitions or {}
-    clock = PaletteClock(definitions=defs, config=scene.palette_config)
+    clock = palette_clock or PaletteClock(definitions=defs, config=scene.palette_config)
 
     backgrounds = []
     conditions = []

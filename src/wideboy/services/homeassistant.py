@@ -4,6 +4,7 @@ import contextlib
 import json
 import logging
 import threading
+import time
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -148,8 +149,6 @@ class HomeAssistantService:
                 ws.close()
 
     def _recv_loop(self, ws: Any, timeout_exc: type[Exception]) -> None:
-        import time
-
         ping_id = 2
         last_msg_time = time.monotonic()
         while not self._stop.is_set() and not self._resubscribe.is_set():
@@ -204,20 +203,26 @@ class HomeAssistantService:
                     self._snapshot[entity_id] = normalized
                 logger.debug("HA entity: %s = %s", entity_id, normalized.get("state"))
             for entity_id, change_data in event.get("c", {}).items():
-                if not (isinstance(change_data, dict) and "+" in change_data):
+                if not isinstance(change_data, dict):
                     continue
-                normalized = self._normalize_entity(change_data["+"])
+                added = change_data.get("+")
+                removed = change_data.get("-")
+                normalized = self._normalize_entity(added) if isinstance(added, dict) else None
+                removed_attrs = removed.get("a", []) if isinstance(removed, dict) else []
+                if normalized is None and not removed_attrs:
+                    continue
                 with self._lock:
                     updated = dict(self._snapshot.get(entity_id, {}))
-                    if normalized["state"] is not None:
-                        updated["state"] = normalized["state"]
-                    if normalized["attributes"]:
-                        updated["attributes"] = {
-                            **updated.get("attributes", {}),
-                            **normalized["attributes"],
-                        }
+                    attrs = dict(updated.get("attributes", {}))
+                    for name in removed_attrs:
+                        attrs.pop(name, None)
+                    if normalized is not None:
+                        if normalized["state"] is not None:
+                            updated["state"] = normalized["state"]
+                        attrs.update(normalized["attributes"] or {})
+                    updated["attributes"] = attrs
                     self._snapshot[entity_id] = updated
-                logger.debug("HA entity changed: %s = %s", entity_id, normalized["state"])
+                logger.debug("HA entity changed: %s = %s", entity_id, updated.get("state"))
             for entity_id in event.get("r", []):
                 with self._lock:
                     self._snapshot.pop(entity_id, None)

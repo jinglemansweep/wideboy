@@ -55,7 +55,6 @@ class _BreakoutEffect(Effect):
     def __init__(self) -> None:
         self._w = 0
         self._h = 0
-        self._last_t: float | None = None
         self._bg_key: tuple | None = None
 
     # ------------------------------------------------------------------ init
@@ -548,12 +547,7 @@ class _BreakoutEffect(Effect):
         if w != self._w or h != self._h:
             self._init(w, h)
         self._build_bg(palette)  # step needs palette colours for particles
-        if self._last_t is None or t < self._last_t:
-            dt = 1 / 30
-        else:
-            dt = min(0.1, t - self._last_t)
-        self._last_t = t
-        if dt > 0:
+        for dt in self._steps(t):
             self._step(dt)
 
         frame = self._bg.copy()

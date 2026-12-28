@@ -66,7 +66,6 @@ class _TrenchEffect(Effect):
         self._h = 0
         self._zw_bottom = 0.0
         self._ship_x_range = 200.0
-        self._last_t: float | None = None
         self._scroll = 0.0
         self._obj_scroll = 0.0
         self._obstacles: list[dict] = []
@@ -377,9 +376,9 @@ class _TrenchEffect(Effect):
             self._init(w, h)
 
         if self._last_t is None:
-            self._last_t = t
-        dt = max(0.0, min(0.05, t - self._last_t))
-        self._last_t = t
+            self._last_t = t  # start still: no step on the first frame
+        steps = self._steps(t, max_step=0.05)
+        dt = sum(steps)
         self._scroll += dt * self._WORLD_SPEED
         self._obj_scroll += dt * self._WORLD_SPEED
 
@@ -511,9 +510,10 @@ class _TrenchEffect(Effect):
             -self._SHIP_VWANDER_RANGE, min(self._SHIP_VWANDER_RANGE, self._v_wander)
         )
         target = max(-1.0, min(1.0, desired + self._wander * 0.45))
-        accel = (target - self._ship_pos) * self._SHIP_STIFF - self._ship_vel * self._SHIP_DAMP
-        self._ship_vel += accel * dt
-        self._ship_pos = max(-1.0, min(1.0, self._ship_pos + self._ship_vel * dt))
+        for sdt in steps:  # the spring is stiff: integrate it in small steps
+            accel = (target - self._ship_pos) * self._SHIP_STIFF - self._ship_vel * self._SHIP_DAMP
+            self._ship_vel += accel * sdt
+            self._ship_pos = max(-1.0, min(1.0, self._ship_pos + self._ship_vel * sdt))
 
         ship_sx = cx + self._ship_pos * self._ship_x_range
         ship_sy = h - 1 - self._SHIP_BOTTOM_PAD

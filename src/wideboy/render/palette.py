@@ -181,6 +181,7 @@ class PaletteClock:
         self._rule_target = ""
         self._blend = 0.0
         self._initialized = False
+        self._warned: set[str] = set()
 
     def _target_for_time(self, now: time) -> str:
         for rule in self._config.rules:
@@ -191,7 +192,9 @@ class PaletteClock:
     def _resolve_by_name(self, name: str) -> Palette:
         if name in self._definitions:
             return self._definitions[name]
-        logger.warning("Palette '%s' not found, using built-in neon", name)
+        if name not in self._warned:  # resolved every frame: warn once
+            self._warned.add(name)
+            logger.warning("Palette '%s' not found, using built-in neon", name)
         return parse_palette(BUILTIN_PALETTES["neon"])
 
     def update(self, dt: float = 0.0, now: datetime | None = None) -> None:
@@ -233,7 +236,8 @@ class PaletteClock:
 class PaletteResolver:
     """Resolves one background's palette against a clock shared by the scene.
 
-    All backgrounds in a scene share one ``PaletteClock`` so time-of-day palette
+    All backgrounds in a scene share one ``PaletteClock`` (ticked once per frame
+    by its owner, not by the resolvers) so time-of-day palette
     rules fade in step, with no flash when the background rotates. ``base_name``
     can be overridden at runtime; ``reset()`` restores the original name.
     """
@@ -243,8 +247,9 @@ class PaletteResolver:
         self._default_name = base_name
         self._base_name = base_name
 
-    def update(self, dt: float, now: datetime | None = None) -> None:
-        self._clock.update(dt, now)
+    @property
+    def clock(self) -> PaletteClock:
+        return self._clock
 
     def set_base_name(self, name: str) -> None:
         self._base_name = name

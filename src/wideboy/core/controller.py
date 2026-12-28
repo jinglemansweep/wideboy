@@ -11,12 +11,13 @@ between frames.
 from __future__ import annotations
 
 import logging
+import math
 import time
 from typing import Any
 
 from ..config import INTERVAL_MAX, INTERVAL_MIN, SPEED_MAX, SPEED_MIN, ControlsConfig, Settings
 from ..render.brightness import BrightnessManager
-from ..render.palette import Palette, load_palettes
+from ..render.palette import Palette, PaletteClock, load_palettes
 from .scene import SceneDef, list_scenes, load_scene, scene_path
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,14 @@ def _truthy(value: Any) -> bool:
     return bool(value)
 
 
+def _finite(value: Any) -> float:
+    """``value`` as a float; inf and nan are rejected (ValueError)."""
+    f = float(value)
+    if not math.isfinite(f):
+        raise ValueError("must be a finite number")
+    return f
+
+
 class DisplayState:
     """What the render loop draws. Owned and mutated by DisplayController."""
 
@@ -58,6 +67,8 @@ class DisplayState:
         self.background: Any = None
         self.widgets: list = []
         self.tile_grids: list = []
+        # Shared by every background of the scene; ticked once per frame.
+        self.palette_clock: PaletteClock | None = None
         self.brightness = brightness
         self.power: bool = True
         self.notification: dict | None = None
@@ -137,7 +148,10 @@ class DisplayController:
         s = self.settings
         w, h = s.display.canvas.width, s.display.canvas.height
         scene = load_scene(scene_path(s.paths.scenes, name))
-        background = build_background(scene, palette_definitions=self.palettes)
+        palette_clock = PaletteClock(definitions=self.palettes, config=scene.palette_config)
+        background = build_background(
+            scene, palette_definitions=self.palettes, palette_clock=palette_clock
+        )
         widgets = build_widgets(
             scene, canvas_width=w, canvas_height=h, clock_side=s.layout.clock_side
         )
@@ -149,6 +163,7 @@ class DisplayController:
 
         self.state.scene = scene
         self.state.background = background
+        self.state.palette_clock = palette_clock
         self.state.widgets = widgets
         self.state.tile_grids = [wd for wd in widgets if isinstance(wd, TileGridWidget)]
         self.entity_ids = collect_entity_ids(scene)
@@ -310,7 +325,7 @@ class DisplayController:
         return {"palette"}
 
     def _set_speed(self, value: Any) -> set[str]:
-        speed = round(max(SPEED_MIN, min(SPEED_MAX, float(value))), 2)
+        speed = round(max(SPEED_MIN, min(SPEED_MAX, _finite(value))), 2)
         if speed == self.controls.speed:
             return set()
         self.state.background.set_speed(speed)
@@ -318,7 +333,7 @@ class DisplayController:
         return {"speed"}
 
     def _set_interval(self, value: Any) -> set[str]:
-        seconds = max(INTERVAL_MIN, min(INTERVAL_MAX, round(float(value))))
+        seconds = max(INTERVAL_MIN, min(INTERVAL_MAX, round(_finite(value))))
         if seconds == self.controls.interval:
             return set()
         self.state.background.set_interval(seconds)
@@ -355,7 +370,7 @@ class DisplayController:
 
     @staticmethod
     def _percent(value: Any) -> int:
-        return max(0, min(100, round(float(value))))
+        return max(0, min(100, round(_finite(value))))
 
     def _set_brightness(self, value: Any) -> set[str]:
         pct = self._percent(value)

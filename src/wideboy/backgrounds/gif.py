@@ -10,6 +10,9 @@ from .base import Background
 
 logger = logging.getLogger(__name__)
 
+_MIN_FRAME = 0.02  # seconds; shorter GIF delays are treated as unset
+_DEFAULT_FRAME = 0.1
+
 
 class GifBackground(Background):
     def __init__(self, settings: dict[str, Any] | None = None) -> None:
@@ -26,8 +29,10 @@ class GifBackground(Background):
         try:
             gif = Image.open(path)
             for frame in ImageSequence.Iterator(gif):
-                duration = frame.info.get("duration", 100) / 1000.0
-                self._durations.append(duration)
+                duration = (frame.info.get("duration") or 0) / 1000.0
+                # Like browsers: near-zero delays mean "default" (0 would spin
+                # update() forever).
+                self._durations.append(duration if duration >= _MIN_FRAME else _DEFAULT_FRAME)
                 rgba = frame.convert("RGBA")
                 surf = pygame.image.fromstring(rgba.tobytes(), rgba.size, "RGBA")
                 self._frames.append(surf.convert_alpha())

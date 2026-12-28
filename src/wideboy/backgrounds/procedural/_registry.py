@@ -171,8 +171,6 @@ class ProceduralBackground(Background):
 
     def update(self, dt: float) -> None:
         self._time += dt * self._base_speed * self._speed
-        if self._resolver:
-            self._resolver.update(dt)
 
     # -- runtime controls --------------------------------------------------
 

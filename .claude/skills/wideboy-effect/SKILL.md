@@ -57,7 +57,7 @@ module constants   sprite char-art + colour dicts, particle kind ints,
 class _XEffect(Effect):
     name / default_palette / tags          tags: tuple, non-empty
     _UPPER_CASE tuning constants           speeds, counts, pool sizes
-    __init__     lazy only: _w=_h=0, _last_t=None, cache keys = None
+    __init__     lazy only: _w=_h=0, cache keys = None (_last_t lives on Effect)
     _init(w,h)   np.random.RandomState(<fixed seed>) -> world, baked layers,
                  compiled sprites, state, particle pool
     _build_bg(palette)   cached on a tuple of palette colours; rebuild only on change
@@ -65,8 +65,7 @@ class _XEffect(Effect):
     _draw_*(frame)       draw only, never mutate simulation state
     __call__(t,w,h,palette):
         re-init on size change
-        dt = 1/30 if first call or t went backwards else min(0.1, t - last_t)
-        _step(dt) if dt > 0
+        for dt in self._steps(t): _step(dt)   # Effect._steps: sub-steps of <= 0.1 s
         _build_bg(palette); frame = bg.copy()   # float32
         draw passes back-to-front (alpha particles before additive light)
         return np.clip(frame, 0, 255).astype(np.uint8)

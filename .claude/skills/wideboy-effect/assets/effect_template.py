@@ -37,7 +37,6 @@ class _TemplateEffect(Effect):
     def __init__(self) -> None:
         self._w = 0
         self._h = 0
-        self._last_t: float | None = None
         self._bg_key: tuple | None = None
 
     # ------------------------------------------------------------------ setup
@@ -154,12 +153,9 @@ class _TemplateEffect(Effect):
     def __call__(self, t: float, w: int, h: int, palette: Palette) -> np.ndarray:
         if w != self._w or h != self._h:
             self._init(w, h)
-        if self._last_t is None or t < self._last_t:
-            dt = 1 / 30
-        else:
-            dt = min(0.1, t - self._last_t)
-        self._last_t = t
-        if dt > 0:
+        # One 1/30 s step on the first frame or a restart, else the elapsed
+        # time split into sub-steps of at most Effect.MAX_STEP.
+        for dt in self._steps(t):
             self._step(dt)
 
         self._build_bg(palette)
