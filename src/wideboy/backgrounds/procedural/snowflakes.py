@@ -6,6 +6,7 @@ import numpy as np
 
 from ...render.palette import Palette
 from ._base import Effect
+from ._utils import box_blur
 
 _SQ3 = math.sqrt(3.0) / 2.0
 
@@ -120,19 +121,6 @@ def _sample(
         np.concatenate(out_y).astype(np.float32),
         np.tile(aw, 6).astype(np.float32),
     )
-
-
-def _box_blur(a: np.ndarray, r: int) -> np.ndarray:
-    """Separable box blur with edge padding (two passes approximate a gaussian)."""
-    for axis in (0, 1):
-        pad = [(0, 0), (0, 0)]
-        pad[axis] = (r + 1, r)
-        c = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis)
-        if axis == 0:
-            a = (c[2 * r + 1 :] - c[: -2 * r - 1]) / (2 * r + 1)
-        else:
-            a = (c[:, 2 * r + 1 :] - c[:, : -2 * r - 1]) / (2 * r + 1)
-    return a
 
 
 class _SnowflakesEffect(Effect):
@@ -319,10 +307,10 @@ class _SnowflakesEffect(Effect):
         total = layers.sum(axis=0)
         if h % 2 == 0 and w % 2 == 0:
             half = total.reshape(h // 2, 2, w // 2, 2).mean(axis=(1, 3))
-            glow = _box_blur(_box_blur(half, 1), 1)
+            glow = box_blur(box_blur(half, 1), 1)
             glow = np.repeat(np.repeat(glow, 2, axis=0), 2, axis=1)
         else:
-            glow = _box_blur(_box_blur(total, 2), 2)
+            glow = box_blur(box_blur(total, 2), 2)
         stack = np.empty((len(layers) + 1, h, w), dtype=np.float32)
         np.multiply(layers, -1.4, out=stack[:-1])
         np.exp(stack[:-1], out=stack[:-1])

@@ -152,7 +152,7 @@ Classic plasma colour cycling. Tags: `abstract`, `calm`. Palette: `neon`.
 
 ![polyhedrons](docs/screenshots/polyhedrons.png)
 
-Random 3D wireframe polyhedra drifting and rotating with depth shading and fade-in/out lifecycle. Tags: `geometric`, `particle`, `dark`. Palette: `neon`.
+Glowing 3D wireframe solids (tetrahedron, stella octangula, cube, octahedron, icosahedron, dodecahedron, prisms) spread across the panel, each drawing itself in, spinning with depth-shaded edges and vertex glints, then spinning up and shattering into sparks with a shockwave ring. Tags: `geometric`, `particle`, `dark`. Palette: `neon`.
 
 ### Presents
 

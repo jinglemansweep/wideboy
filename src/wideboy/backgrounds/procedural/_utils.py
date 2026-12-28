@@ -176,3 +176,30 @@ def add_kernel(frame: np.ndarray, kernel: np.ndarray, cx: int, cy: int, scale: f
     if fx1 <= fx0 or fy1 <= fy0:
         return
     frame[fy0:fy1, fx0:fx1] += kernel[fy0 - y0 : fy1 - y0, fx0 - x0 : fx1 - x0] * scale
+
+
+def box_blur(a: np.ndarray, r: int) -> np.ndarray:
+    """Separable box blur over the first two axes (y, x) with edge clamping.
+
+    Trailing axes (e.g. RGB) are carried through. Two passes approximate a gaussian.
+    Sums shifted slices in place, which is several times faster than pad + cumsum
+    for the small radii effects use.
+    """
+    for axis in (0, 1):
+        n = a.shape[axis]
+
+        def sl(lo: int | None, hi: int | None, axis: int = axis) -> tuple:
+            s = [slice(None)] * a.ndim
+            s[axis] = slice(lo, hi)
+            return tuple(s)
+
+        out = a.astype(np.float32, copy=True)
+        for k in range(1, r + 1):
+            m = max(0, n - k)
+            out[sl(k, None)] += a[sl(0, m)]  # left neighbour
+            out[sl(0, min(k, n))] += a[sl(0, 1)]  # clamped at the left edge
+            out[sl(0, m)] += a[sl(k, None)]  # right neighbour
+            out[sl(m, None)] += a[sl(n - 1, n)]  # clamped at the right edge
+        out *= 1.0 / (2 * r + 1)
+        a = out
+    return a
