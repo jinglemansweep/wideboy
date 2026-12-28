@@ -194,7 +194,7 @@ Water sloshing in a rocking tank, with a rubber duck along for the ride. The tan
 
 ![snow](docs/screenshots/snow.png)
 
-Falling snowflake particles. Tags: `particle`, `calm`. Palette: `mono`.
+Snow falling on a quiet winter night at the edge of a wood. Flakes drift down at three depths past snow-capped pines and a fence, glittering as they cross the cone of a street lamp. The wind comes and goes in gusts that sweep the snow sideways and whip spindrift off the ground. Snow settles where it lands, so drifts build up in the lee of the fence posts, and the snowfall rises and fades between flurries and heavy snow. Now and then a fox trots across, leaving pawprints that slowly fill back in. Tags: `particle`, `calm`, `nature`. Palette: `mono`.
 
 ### Snowball Fight
 

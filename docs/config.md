@@ -209,7 +209,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | santa | calm, festive, nostalgic | ocean |
 | scanlines | dark, retro | neon |
 | slosh | calm, liquid | ocean |
-| snow | calm, particle | mono |
+| snow | calm, nature, particle | mono |
 | snowballs | energetic, festive | ocean |
 | snowflakes | calm, festive, nature | ocean |
 | solar | calm, dark, nature | mono |
