@@ -38,7 +38,7 @@ Aurora curtains over a pine forest at night. Each curtain hangs from a ragged, m
 
 ![boids](docs/screenshots/boids.png)
 
-Flocking boids simulation. Tags: `nature`, `calm`, `particle`. Palette: `neon`.
+A starling murmuration over the reeds at dusk. Over a thousand starlings wheel across a sunset sky as one shape-shifting cloud, with waves rippling through it as it stretches, folds and tilts. Every so often the flock splits into separate clouds or merges back into one, with birds streaming between them. Now and then a hawk dives in and the flock bursts open around it. Tags: `nature`, `calm`, `particle`. Palette: `sunset`.
 
 ### Breakout
 
