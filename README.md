@@ -212,7 +212,7 @@ Large, randomly generated six-fold snowflakes (branches, plates, rings and tip o
 
 ![solar](docs/screenshots/solar.png)
 
-Sun and 8 planets orbiting with realistic colors, periods, and adaptive-tilt perspective. Tags: `nature`, `calm`, `dark`. Palette: `mono`.
+An orrery of the Sun and its eight planets in perspective, with periods compressed so even Neptune visibly moves. Each planet is a shaded sphere lit from the Sun's side, so planets wax and wane as they swing round, and one passing in front of the Sun crosses it as a dark disc. Jupiter's bands and red spot turn, Saturn wears its rings, Earth shows continents, ice caps and drifting cloud, and moons circle Earth and Jupiter. The Sun's surface boils under a slowly turning corona and flares now and then. An asteroid belt drifts between Mars and Jupiter against the Milky Way, and every so often a comet swings round the Sun with its tail streaming away from it. Tags: `nature`, `calm`, `dark`. Palette: `mono`.
 
 ### Starfield
 
