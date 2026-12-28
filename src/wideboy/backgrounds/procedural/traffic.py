@@ -72,7 +72,7 @@ class _Vehicle:
 
 
 class _TrafficEffect(Effect):
-    """A motorway at night seen from above, under sodium streetlights.
+    """A motorway at night seen from above.
 
     Two lanes each way flow past a lit central reservation. Cars and trucks
     follow each other with an intelligent-driver model, so traffic bunches
@@ -440,18 +440,14 @@ class _TrafficEffect(Effect):
         if 0 <= yb < h:
             bg[yb] = mix((90, 92, 98), hi * 0.5 + acc * 0.5)
 
-        # Streetlights on the reservation: pools of sodium light on both sides
+        # Streetlights on the reservation: just the lamp heads, no light pools;
+        # the road is evenly and dimly lit
         lamp_col = mix((255, 150, 60), acc * 0.5 + pri * 0.5)
         spacing = max(8.0, 150.0 * s)
         lamps = np.arange(spacing * 0.5, w + spacing, spacing, dtype=np.float32)
-        light = np.full((h, w), 0.22, dtype=np.float32)
         ry = (_RES[0] + _RES[1]) * 0.5 * h
-        for lx in lamps:
-            for side in (-1, 1):
-                cy = ry + side * 13 * s
-                light += 1.25 * np.exp(-(((X - lx) / (48 * s)) ** 2) - ((Y - cy) / (16 * s)) ** 2)
-        self._light = np.clip(light, 0.0, 1.6).astype(np.float32)
-        bg = bg * self._light[..., None] + (self._light[..., None] - 0.22) * lamp_col * 0.16
+        self._light = np.full((h, w), 0.6, dtype=np.float32)
+        bg = bg * self._light[..., None]
         for lx in lamps:  # lamp heads glint over each carriageway
             for side in (-1, 1):
                 y0, x0 = int(ry + side * 5 * s), int(lx)

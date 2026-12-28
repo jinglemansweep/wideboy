@@ -236,7 +236,7 @@ A falling-block puzzle played in four wide wells side by side, each by an autopi
 
 ![traffic](docs/screenshots/traffic.png)
 
-A motorway at night seen from above, under sodium streetlights. Two lanes each way flow past a lit central reservation, with cars and trucks following each other so traffic bunches and stretches as the density rises and falls. Faster cars indicate, pull out to overtake and pull back in; headlights throw beams up the road and taillights flare under braking. Every so often someone brakes hard and a wave of brake lights runs back up the lane, and now and then a police car tears through with its blues flashing as traffic moves over. Tags: `linear`, `energetic`, `dark`. Palette: `neon`.
+A motorway at night seen from above. Two lanes each way flow past a central reservation lined with streetlights, with cars and trucks following each other so traffic bunches and stretches as the density rises and falls. Faster cars indicate, pull out to overtake and pull back in; headlights throw beams up the road and taillights flare under braking. Every so often someone brakes hard and a wave of brake lights runs back up the lane, and now and then a police car tears through with its blues flashing as traffic moves over. Tags: `linear`, `energetic`, `dark`. Palette: `neon`.
 
 ### Trench Run
 
