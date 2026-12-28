@@ -86,7 +86,7 @@ A vast mothership hovers over a landing site and trades a five-note tune with th
 
 ![equalizer](docs/screenshots/equalizer.png)
 
-Audio spectrum bar visualiser. Tags: `retro`, `energetic`. Palette: `neon`.
+A hi-fi spectrum analyser dancing to a song it makes up. Segmented LED bars coloured by height, with peak-hold caps, faint unlit LEDs that pulse with the kick, and a reflection in the floor. A synthesised track drives them: kick, snare, hats, a bass line and a lead melody, moving through intro, verse, chorus and breakdown every eight bars with a crash at each change. Tags: `retro`, `energetic`. Palette: `neon`.
 
 ### Fairy Lights
 
