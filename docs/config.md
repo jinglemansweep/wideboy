@@ -185,7 +185,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | aurora | calm, dark, nature | neon |
 | boids | calm, nature, particle | neon |
 | breakout | energetic, game, retro | neon |
-| bubbles | calm, particle | ocean |
+| bubbles | calm, nature, particle | ocean |
 | candles | calm, festive | sunset |
 | cityscape | dark, energetic, nostalgic | neon |
 | conveyor | linear, retro | neon |

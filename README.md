@@ -50,7 +50,7 @@ Paddle-and-ball brick breaker. Tags: `game`, `retro`, `energetic`. Palette: `neo
 
 ![bubbles](docs/screenshots/bubbles.png)
 
-Rising iridescent bubbles. Tags: `particle`, `calm`. Palette: `ocean`.
+An aquarium with bubbles rising through shafts of light. Streams of shaded bubbles rise and wobble from vents in the sandy bed and from the sand itself, growing as they go and popping at a shimmering waterline, while light shafts sway down through the water and kelp sways over the rocks. Every so often a vent burps a big burst of bubbles, and now and then a little school of fish swims across. Tags: `particle`, `calm`, `nature`. Palette: `ocean`.
 
 ### Candles
 
