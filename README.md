@@ -218,7 +218,7 @@ An orrery of the Sun and its eight planets in perspective, with periods compress
 
 ![starfield](docs/screenshots/starfield.png)
 
-Cruising through deep space past a faint nebula. Stars stream out from a slowly drifting vanishing point, brightening and leaving motion streaks as they pass. Every 18-30 s the ship jumps to hyperspace: the stars stretch into long lines, the view flashes and it drops back to cruise. Now and then a comet sails across with a glowing tail. Tags: `particle`, `calm`, `dark`. Palette: `mono`.
+Cruising through deep, dark space. Stars stream out from a slowly drifting vanishing point, brightening and leaving motion streaks as they pass. Every 18-30 s the ship jumps to hyperspace: the stars stretch into long lines, the view flashes and it drops back to cruise. Now and then a comet sails across with a glowing tail. Tags: `particle`, `calm`, `dark`. Palette: `mono`.
 
 ### Strobe
 

@@ -6,11 +6,11 @@ import numpy as np
 
 from ...render.palette import Palette
 from ._base import Effect
-from ._utils import box_blur, glow_kernel
+from ._utils import glow_kernel
 
 
 class _StarfieldEffect(Effect):
-    """Cruising through deep space past a faint nebula.
+    """Cruising through deep, dark space.
 
     Stars stream out from a slowly drifting vanishing point, growing brighter
     and leaving motion streaks as they pass. Every so often the ship jumps to
@@ -52,20 +52,6 @@ class _StarfieldEffect(Effect):
         self._mag = rng.uniform(0.35, 1.0, n).astype(np.float32) ** 1.5
         self._tw = rng.uniform(0, math.tau, n).astype(np.float32)
         self._respawn(np.arange(n), rng, z=rng.uniform(self._Z_MIN, 1.0, n))
-
-        # Nebula: two blurred noise fields baked at a quarter resolution
-        qh, qw = max(1, h // 4), max(1, w // 4)
-        neb = []
-        for _ in range(2):
-            a = box_blur(rng.random_sample((qh, qw)).astype(np.float32), 2)
-            a = box_blur(a, 2)
-            a = (a - a.min()) / max(1e-6, float(a.max() - a.min()))
-            a = np.clip(a * 1.8 - 0.75, 0, 1) ** 1.6
-            a = np.repeat(np.repeat(a, 4, axis=0), 4, axis=1)
-            full = np.zeros((h, w), dtype=np.float32)
-            full[: a.shape[0], : a.shape[1]] = a[:h, :w]
-            neb.append(box_blur(full, 2))
-        self._neb = neb
 
         self._speed = self._CRUISE
         self._jump_t = -1.0
@@ -176,11 +162,8 @@ class _StarfieldEffect(Effect):
         hi = np.array(palette.highlight, dtype=np.float32)
         h, w = self._h, self._w
         bg = np.empty((3, h, w), dtype=np.float32)
-        n1, n2 = self._neb
-        c1 = sec * 0.16 + dim * 0.1
-        c2 = pri * 0.12 + acc * 0.04
         for c in range(3):
-            bg[c] = dim[c] * 0.35 + n1 * c1[c] + n2 * c2[c]
+            bg[c] = dim[c] * 0.2
         self._bg = bg
         # Star colours: mostly white-ish, a few tinted
         self._cols = np.stack(
