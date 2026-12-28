@@ -11,6 +11,7 @@ from ._utils import box_blur, glow_kernel
 _N_LIGHT = 32  # lighting steps in the water colour LUT
 _N_FOG = 16  # distance-haze steps in the water colour LUT
 _N_FOAM = 12  # white-water steps in the water colour LUT
+_K_MAX = 15  # highest crest wavenumber (whole cycles across the width)
 
 
 class _WavesEffect(Effect):
@@ -48,18 +49,29 @@ class _WavesEffect(Effect):
         self._rng = np.random.RandomState(7)
         k = self._N_WAVES
 
-        self._yh = max(1, min(h - 1, int(round(h * self._HORIZON))))
+        self._yh = min(h - 1, max(1, int(round(h * self._HORIZON))))
         self._X = np.arange(w, dtype=np.float32)
         # Per-pixel work only covers the sea window below the horizon
-        self._y0 = max(0, self._yh - 2)
+        self._y0 = self._yh
         hs = h - self._y0
         self._Ys = np.arange(self._y0, h, dtype=np.float32)[:, None]
         self._xcol = np.arange(w)[None, :]
+        self._nd = 2 * hs + 2  # half-pixel depth steps in the per-swell tables
+        self._dd = np.arange(self._nd, dtype=np.float32)[None, :] * 0.5
+
+        # Sine tables for whole-cycle wavenumbers, so crests need no per-frame sin
+        ang = np.arange(w, dtype=np.float64) * (math.tau / w)
+        kc = (max(1, round(w * 0.42 / math.tau)), max(1, round(w * 0.17 / math.tau)))
+        ks = np.arange(_K_MAX + 1)
+        self._sin_k = np.sin(ks[:, None] * ang).astype(np.float32)
+        self._cos_k = np.cos(ks[:, None] * ang).astype(np.float32)
+        self._chop_s = np.sin(np.array(kc)[:, None] * ang).astype(np.float32)
+        self._chop_c = np.cos(np.array(kc)[:, None] * ang).astype(np.float32)
 
         # Swell state: progress u in [0, 1) from horizon to shore, crest shape
         self._u = ((np.arange(k) + rng.uniform(0.0, 0.4, k)) / k).astype(np.float32)
         self._ph = np.zeros((k, 3), dtype=np.float32)
-        self._kx = np.zeros((k, 3), dtype=np.float32)
+        self._kx = np.zeros((k, 3), dtype=np.int32)
         self._drift = np.zeros(k, dtype=np.float32)
         for i in range(k):
             self._new_swell(i, rng)
@@ -78,8 +90,9 @@ class _WavesEffect(Effect):
             gx.append(xs)
             gw.append(np.clip(1.0 - np.abs(xs - self._mx) / (half + 1.0), 0.0, 1.0) ** 1.5)
         self._gy = np.concatenate(gy).astype(np.int32)
-        self._gys = self._gy - max(0, self._yh - 2)
+        self._gflat = (self._gy - self._y0) * w
         self._gx = np.concatenate(gx).astype(np.int32)
+        self._gflat = self._gflat + self._gx
         self._gw = np.concatenate(gw).astype(np.float32)
         self._glint = np.zeros(len(self._gy), dtype=np.float32)
         self._glint_timer = 0.0
@@ -117,11 +130,7 @@ class _WavesEffect(Effect):
 
     def _new_swell(self, i: int, rng: np.random.RandomState) -> None:
         self._ph[i] = rng.uniform(0.0, math.tau, 3)
-        self._kx[i] = (
-            rng.uniform(1.5, 3.5),
-            rng.uniform(4.0, 7.0),
-            rng.uniform(9.0, 15.0),
-        )
+        self._kx[i] = (rng.randint(1, 4), rng.randint(4, 8), rng.randint(9, _K_MAX + 1))
         self._drift[i] = rng.uniform(-0.25, 0.25)
 
     # ------------------------------------------------------------ simulation
@@ -133,58 +142,62 @@ class _WavesEffect(Effect):
         far to near so later rows paint over earlier ones.
         """
         w, h, yh = self._w, self._h, self._yh
-        X = self._X * (math.tau / w)
         order = np.argsort(self._u)
         k = self._N_WAVES
+        u = self._u[order].astype(np.float32)[:, None]  # (k, 1), far to near
+        kx, ph = self._kx[order], self._ph[order]
+        shape = np.zeros((k, w), dtype=np.float32)
+        for j, a in enumerate((0.5, 0.3, 0.2)):  # sin(kx + ph) from the tables
+            cj = (a * np.cos(ph[:, j])).astype(np.float32)[:, None]
+            sj = (a * np.sin(ph[:, j])).astype(np.float32)[:, None]
+            shape += self._sin_k[kx[:, j]] * cj + self._cos_k[kx[:, j]] * sj
+        m = np.clip(0.5 + 0.65 * shape, 0.05, 1.0)  # crest height along each swell
+        onset = 0.70 + 0.18 * (1.0 - m)  # highest parts break first
+        b = np.clip((u - onset) * (1.0 / 0.07), 0.0, 1.0)
+        amp = (h * 0.19 * u**1.3) * m * (1.0 - 0.65 * b)
+        cp = self._time * 2.3 + order.astype(np.float32)
+        ca, sa = np.cos(cp)[:, None], np.sin(cp)[:, None]
+        chop_hi = self._chop_s[0] * ca + self._chop_c[0] * sa  # fine chop far out
+        chop_lo = self._chop_s[1] * ca + self._chop_c[1] * sa  # longer chop close in
+        chop = (chop_hi * (1.0 - u) + chop_lo * u) * (0.15 + 0.45 * u)
+
         surf = np.empty((k + 1, w), dtype=np.float32)
         brk = np.zeros((k + 1, w), dtype=np.float32)
         uu = np.zeros(k + 1, dtype=np.float32)
         surf[0] = yh
-        span = (h * 1.12) - yh
-        for row, i in enumerate(order, start=1):
-            u = float(self._u[i])
-            kx, ph = self._kx[i], self._ph[i]
-            shape = (
-                0.5 * np.sin(X * kx[0] + ph[0])
-                + 0.3 * np.sin(X * kx[1] + ph[1])
-                + 0.2 * np.sin(X * kx[2] + ph[2])
-            )
-            m = np.clip(0.5 + 0.65 * shape, 0.05, 1.0)  # crest height along the swell
-            onset = 0.70 + 0.18 * (1.0 - m)  # highest parts break first
-            b = np.clip((u - onset) / 0.07, 0.0, 1.0)
-            amp = h * 0.19 * u**1.3 * m * (1.0 - 0.65 * b)
-            chop = (0.3 + 0.9 * u) * np.sin(self._X * (0.42 - 0.25 * u) + self._time * 2.3 + i)
-            surf[row] = yh + span * u**1.8 - amp + 0.5 * chop
-            brk[row] = b
-            uu[row] = u
+        surf[1:] = (yh + ((h * 1.12) - yh) * u**1.8) - amp + chop
+        brk[1:] = b
+        uu[1:] = u[:, 0]
         np.maximum(surf, self._y0, out=surf)
         return surf, brk, uu
 
     def _layout(self) -> None:
         """Work out which swell covers each pixel of the sea window and how far
-        below its crest the pixel sits."""
+        below its crest the pixel sits. Per-swell depth profiles are tabulated in
+        half-pixel steps so the per-pixel work is a handful of gathers, no exp."""
         surf, brk, uu = self._swell_rows()
         Y = self._Ys
-        idx = np.full(self._foam.shape, -1, dtype=np.int32)
-        for row in range(surf.shape[0]):
+        idx = np.zeros(self._foam.shape, dtype=np.int32)  # row 0 covers the whole window
+        for row in range(1, surf.shape[0]):
             np.copyto(idx, row, where=Y >= surf[row])
-        sea = idx >= 0
-        idx0 = np.maximum(idx, 0)
-        flat = idx0 * self._w + self._xcol  # np.take is far cheaper than 2-D fancy indexing
-        d = np.maximum(0.0, Y - np.take(surf, flat))
-        # Per-swell terms, gathered per pixel (cheaper than per-pixel maths on progress)
-        inv_face = (1.0 / (1.0 + 6.0 * uu)).astype(np.float32)
+        flat = idx * self._w + self._xcol  # np.take is far cheaper than 2-D fancy indexing
+        d = Y - np.take(surf, flat)
+        di = np.minimum((d * 2.0).astype(np.int32), self._nd - 1)
+        np.maximum(di, 0, out=di)
+        tix = idx * self._nd + di
+
+        dd = self._dd
+        e_tab = np.exp(-dd / (1.0 + 6.0 * uu[:, None])).astype(np.float32)
         lit = (0.35 + 0.65 * uu).astype(np.float32)
         crest = (np.minimum(1.0, uu * 4.0) * 0.25).astype(np.float32)
-        fog = np.minimum((1.0 - uu) ** 2 * (_N_FOG - 1), _N_FOG - 1).astype(np.int32)
-        shallow = np.clip((uu - 0.72) * 6.0, 0.0, 1.0).astype(np.float32)
-        self._idx, self._sea, self._d = idx, sea, d
+        l_tab = e_tab * lit[:, None] + crest[:, None] * (dd < 1.0)  # crest line catches the moon
+        fog = (np.minimum((1.0 - uu) ** 2 * (_N_FOG - 1), _N_FOG - 1)).astype(np.int32)
+
+        self._idx = idx
         self._B = np.take(brk, flat)
-        self._E = np.exp(-d * np.take(inv_face, idx0))
-        self._lit = np.take(lit, idx0)
-        self._crest = np.take(crest, idx0)
-        self._shallow = np.take(shallow, idx0)
-        self._fog = np.take(fog * _N_LIGHT, idx0)
+        self._L = np.take(l_tab, tix)
+        self._F = self._B * np.take(e_tab, tix)  # white water on breaking faces
+        self._fog = np.take(fog * _N_LIGHT, idx)
         self._row_fog, self._row_lit, self._row_crest = fog * _N_LIGHT, lit, crest
         self._surf, self._brk, self._uu = surf, brk, uu
 
@@ -224,10 +237,8 @@ class _WavesEffect(Effect):
         self._layout()
 
         # White water: on the face of breaking swells, lingering in the shallows
-        face = self._B * self._E
-        shallow = self._shallow
         np.multiply(self._foam, math.exp(-dt * self._FOAM_DECAY), out=self._foam)
-        np.maximum(self._foam, face * shallow, out=self._foam)
+        np.maximum(self._foam, self._F, out=self._foam)
 
         # Spray off the breaking lip
         self._emit_spray(dt)
@@ -315,37 +326,34 @@ class _WavesEffect(Effect):
         return np.take(self._lut, (fog + li) * _N_FOAM + ai, axis=0)
 
     def _draw_sea(self, frame: np.ndarray) -> None:
-        E, B = self._E, self._B
-        light = E * self._lit + 0.35 * B
-        light += (self._d < 1.0) * self._crest  # moonlit crest line
-        foam = np.maximum(self._foam, B * E) * self._lace
+        light = self._L + 0.35 * self._B
+        foam = self._foam * self._lace  # the foam field already holds this frame's white water
         win = frame[self._y0 :]
-        np.copyto(win, self._shade(self._fog, light, foam), where=self._sea[..., None])
+        win[:] = self._shade(self._fog, light, foam)
 
-        # Anti-alias each crest against whatever lies behind it
-        hs, xs = self._sea.shape[0], self._xcol[0]
-        for row in range(1, self._surf.shape[0]):
-            s = self._surf[row]
-            top = np.ceil(s)
-            y = top.astype(np.int32) - 1 - self._y0
-            a = top - s
-            m = (y >= 0) & (y < hs) & (a > 0.05)
-            ym, xm = y[m], xs[m]
-            m2 = self._idx[ym, xm] < row  # not hidden by a nearer swell
-            if not m2.any():
-                continue
-            ym, xm, am = ym[m2], xm[m2], a[m][m2][:, None]
-            b = self._brk[row, xm]
-            light = self._row_lit[row] + self._row_crest[row] + 0.35 * b
-            col = self._shade(self._row_fog[row], light, b)
-            win[ym, xm] = win[ym, xm] * (1 - am) + col * am
+        # Anti-alias each crest against whatever lies behind it (all swells at once)
+        hs = self._foam.shape[0]
+        S = self._surf[1:]
+        top = np.ceil(S)
+        y = top.astype(np.int32) - 1 - self._y0
+        a = top - S
+        rr, xx = np.nonzero((y >= 0) & (y < hs) & (a > 0.05))
+        if len(rr) == 0:
+            return
+        ym = y[rr, xx]
+        rr = rr + 1  # surf row index
+        vis = self._idx[ym, xx] < rr  # not hidden by a nearer swell
+        rr, xx, ym = rr[vis], xx[vis], ym[vis]
+        am = a[rr - 1, xx][:, None]
+        b = self._brk[rr, xx]
+        light = self._row_lit[rr] + self._row_crest[rr] + 0.35 * b
+        col = self._shade(self._row_fog[rr], light, b)
+        win[ym, xx] = win[ym, xx] * (1 - am) + col * am
 
     def _draw_glitter(self, frame: np.ndarray) -> None:
-        gy, gys, gx = self._gy, self._gys, self._gx
-        lit = self._sea[gys, gx]
-        face = self._E[gys, gx]
-        a = self._gw * (0.12 + self._glint * (0.4 + 0.8 * face)) * lit
-        frame[gy, gx] += self._glint_col * a[:, None]
+        face = np.take(self._L, self._gflat)
+        a = self._gw * (0.12 + self._glint * (0.4 + 0.8 * face))
+        frame[self._gy, self._gx] += self._glint_col * a[:, None]
 
     def _draw_stars(self, frame: np.ndarray) -> None:
         tw = 0.6 + 0.4 * np.sin(self._time * self._ss + self._sp)
