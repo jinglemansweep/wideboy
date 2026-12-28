@@ -76,13 +76,12 @@ _PLAY, _FALL, _FADE = 0, 1, 2
 class _FlappyEffect(Effect):
     """A little bird with a lantern flapping through a crystal cave.
 
-    The bird flits between jagged stalactites and stalagmites, and its
-    lantern lights the rock around it while crystals glow in the palette
-    colours. The cave scrolls past in layers. An autopilot steers for each
-    gap with a little wander and the odd lapse, so the bird racks up a score
-    and now and then clips the rock: a burst of feathers, a jolt, a tumble
-    to the floor and a fade back to the start. The best score is kept, and
-    bats flutter past in the background from time to time.
+    The bird flits between jagged stalactites and stalagmites while crystals
+    glow in the palette colours. The cave scrolls past in layers. An autopilot
+    steers for each gap with a little wander and the odd lapse, so the bird
+    racks up a score and now and then clips the rock: a burst of feathers, a
+    jolt, a tumble to the floor and a fade back to the start. The best score
+    is kept, and bats flutter past in the background from time to time.
     """
 
     name = "flappy"
@@ -439,15 +438,9 @@ class _FlappyEffect(Effect):
         cols = {k: tuple(int(c) for c in mix(v, hi, 0.1)) for k, v in _BIRD_COLS.items()}
         self._bird_spr = [compile_sprite(a, cols) for a in _BIRD]
         self._bat_spr = [compile_sprite(a, {"k": tuple(mix((20, 16, 24), dim, 0.3))}) for a in _BAT]
-        self._lamp_col = mix((255, 200, 110), hi, 0.15)
         self._spark_col = acc * 0.6 + hi * 0.4
         self._feather_col = np.array(_BIRD_COLS["b"], dtype=np.float32) * 1.2
         self._score_col = mix((230, 230, 230), hi, 0.4)
-        R = max(4, int(round(34 * self._s)))
-        r = np.arange(-R, R + 1, dtype=np.float32)
-        d2 = (r[:, None] ** 2 + r[None, :] ** 2) / (R * R)
-        self._lamp_k = (1.4 * np.exp(-d2 * 2.5) * (d2 < 1)).astype(np.float32)
-        self._lamp_r = R
 
     # ------------------------------------------------------------------ draw
 
@@ -472,7 +465,6 @@ class _FlappyEffect(Effect):
         ).astype(np.float32)
         self._draw_bats(frame)
         self._draw_cols(frame)
-        self._draw_lamp(frame)
         self._draw_bird(frame)
         self._draw_particles(frame)
         self._draw_score(frame)
@@ -513,22 +505,6 @@ class _FlappyEffect(Effect):
         col = sh[..., None] * self._col_rock
         col = np.where(fl[..., None], self._roles[role] * 0.9 + 40, col)
         region[:] = np.where(m[..., None], col, region)
-
-    def _draw_lamp(self, frame: np.ndarray) -> None:
-        if self._state == _FADE:
-            return
-        h, w, R = self._h, self._w, self._lamp_r
-        cx = self._bird_x + int(round(5 * self._s))
-        cy = int(round(self._bird_y + 4 * self._s))
-        flick = 0.9 + 0.1 * math.sin(self._time * 23) * math.sin(self._time * 7.7)
-        x0, y0 = cx - R, cy - R
-        fx0, fy0, fx1, fy1 = max(0, x0), max(0, y0), min(w, x0 + 2 * R + 1), min(h, y0 + 2 * R + 1)
-        if fx1 <= fx0 or fy1 <= fy0:
-            return
-        k = self._lamp_k[fy0 - y0 : fy1 - y0, fx0 - x0 : fx1 - x0] * flick
-        reg = frame[fy0:fy1, fx0:fx1]
-        reg *= (1.0 + k)[..., None]
-        reg += k[..., None] * self._lamp_col * 0.16
 
     def _draw_bird(self, frame: np.ndarray) -> None:
         if self._bird_spr is None or self._state == _FADE:
