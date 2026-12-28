@@ -6,6 +6,7 @@ from ..backgrounds.base import Background
 from ..backgrounds.composite import CompositeBackground
 from ..backgrounds.gif import GifBackground
 from ..backgrounds.image import ImageBackground
+from ..backgrounds.procedural import EFFECTS, ProceduralBackground, get_effects_by_tags
 from ..backgrounds.slideshow import SlideshowBackground
 from ..core.anchor import resolve_position
 from ..core.scene import SceneDef
@@ -16,22 +17,28 @@ from ..widgets.tile_grid import TILE_GRID_DEFAULTS, TileGridWidget, TileGroup
 logger = logging.getLogger(__name__)
 
 
-def _get_background_types() -> dict[str, type[Background]]:
-    types: dict[str, type[Background]] = {
-        "image": ImageBackground,
-        "slideshow": SlideshowBackground,
-        "gif": GifBackground,
-    }
-    try:
-        from ..backgrounds.procedural import ProceduralBackground
+_BACKGROUND_TYPES: dict[str, type[Background]] = {
+    "procedural": ProceduralBackground,
+    "image": ImageBackground,
+    "slideshow": SlideshowBackground,
+    "gif": GifBackground,
+}
 
-        types["procedural"] = ProceduralBackground
-    except ImportError:
-        logger.debug("Procedural backgrounds unavailable (numpy missing)")
-    return types
+# Settings a tag-expanded procedural background passes on to each effect.
+_TAGGED_SETTINGS = {"speed", "palette"}
+
+
+def _reject_unknown(where: str, settings: dict, valid) -> None:
+    unknown = set(settings) - set(valid)
+    if unknown:
+        raise ValueError(
+            f"{where}: unknown setting(s) {', '.join(sorted(unknown))} "
+            f"(valid: {', '.join(sorted(valid))})"
+        )
 
 
 def _build_tile_grid(position, settings: dict) -> TileGridWidget:
+    _reject_unknown("tile_grid", settings, {*TILE_GRID_DEFAULTS, "groups"})
     groups = [TileGroup.from_dict(g) for g in settings.get("groups", [])]
     options = {k: settings[k] for k in TILE_GRID_DEFAULTS if k in settings}
     return TileGridWidget(groups=groups, position=position, **options)
@@ -47,50 +54,64 @@ def build_background(
     Every procedural background resolves its palette against one shared
     ``palette_clock``; the caller ticks it once per frame.
     """
-    bg_types = _get_background_types()
     defs = palette_definitions or {}
     clock = palette_clock or PaletteClock(definitions=defs, config=scene.palette_config)
+    _check_scene_palettes(scene, defs)
 
     backgrounds = []
     conditions = []
-    for bg_def in scene.backgrounds:
-        cls = bg_types[bg_def.type]
+    for i, bg_def in enumerate(scene.backgrounds):
+        cls = _BACKGROUND_TYPES[bg_def.type]
+        where = f"backgrounds[{i}]"
         if bg_def.type == "procedural":
             settings = bg_def.settings.copy()
             effect_palette = settings.pop("palette", None)
+            _check_palette(f"{where}.settings.palette", effect_palette, defs)
 
             if bg_def.tags is not None:
-                from ..backgrounds.procedural import get_effects_by_tags
-
+                _reject_unknown(f"{where} (with tags)", bg_def.settings, _TAGGED_SETTINGS)
                 matched = get_effects_by_tags(bg_def.tags)
+                if not matched:
+                    logger.warning("%s: no effect has any of tags %s", where, bg_def.tags)
                 for effect_name, effect in matched.items():
                     s = {"effect": effect_name, "speed": settings.get("speed", 1.0)}
                     palette_name = effect_palette or effect.default_palette
-                    resolver = PaletteResolver(clock, palette_name)
-                    s["_palette_resolver"] = resolver
+                    s["_palette_resolver"] = PaletteResolver(clock, palette_name)
                     backgrounds.append(cls(settings=s))
                     conditions.append(bg_def.condition)
             else:
                 effect_name = settings.get("effect", "plasma")
+                if effect_name not in EFFECTS:
+                    raise ValueError(
+                        f"{where}: unknown effect {effect_name!r} "
+                        f"(available: {', '.join(sorted(EFFECTS))})"
+                    )
                 if not effect_palette:
-                    from ..backgrounds.procedural import EFFECTS
-
-                    effect = EFFECTS.get(effect_name)
-                    if effect and hasattr(effect, "default_palette"):
-                        effect_palette = effect.default_palette
-                    else:
-                        effect_palette = scene.palette_config.default
-                resolver = PaletteResolver(clock, effect_palette)
-                settings["_palette_resolver"] = resolver
+                    effect_palette = EFFECTS[effect_name].default_palette
+                settings["_palette_resolver"] = PaletteResolver(clock, effect_palette)
                 backgrounds.append(cls(settings=settings))
                 conditions.append(bg_def.condition)
         else:
             backgrounds.append(cls(settings=bg_def.settings))
             conditions.append(bg_def.condition)
 
+    if not backgrounds:
+        raise ValueError("scene has no backgrounds to show")
     if len(backgrounds) == 1:
         return backgrounds[0]
     return CompositeBackground(backgrounds=backgrounds, conditions=conditions)
+
+
+def _check_palette(where: str, name: str | None, defs: dict[str, Palette]) -> None:
+    if name and defs and name not in defs:
+        raise ValueError(f"{where}: unknown palette {name!r} (defined: {', '.join(sorted(defs))})")
+
+
+def _check_scene_palettes(scene: SceneDef, defs: dict[str, Palette]) -> None:
+    cfg = scene.palette_config
+    _check_palette("palette.default", cfg.default, defs)
+    for i, rule in enumerate(cfg.rules):
+        _check_palette(f"palette.rules[{i}].palette", rule.palette, defs)
 
 
 def _mirror_anchor(anchor: str) -> str:

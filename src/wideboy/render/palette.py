@@ -122,9 +122,38 @@ def load_palettes(path: str | Path) -> dict[str, Palette]:
     return result
 
 
-def _parse_time(s: str) -> time:
-    parts = s.split(":")
-    return time(int(parts[0]), int(parts[1]) if len(parts) > 1 else 0)
+_RULE_KEYS = {"after", "before", "palette"}
+_CONFIG_KEYS = {"default", "rules", "fade_seconds"}
+
+
+def _reject_unknown(where: str, data: dict[str, Any], valid: set[str]) -> None:
+    unknown = set(data) - valid
+    if unknown:
+        raise ValueError(
+            f"{where}: unknown key(s) {', '.join(sorted(unknown))} "
+            f"(valid: {', '.join(sorted(valid))})"
+        )
+
+
+def parse_time(value: str | int) -> time:
+    """Parse "HH:MM" (or "HH"). Raises ValueError.
+
+    YAML reads an unquoted ``21:00`` as the base-60 integer 1260, so whole
+    minutes since midnight are accepted too.
+    """
+    if isinstance(value, int) and not isinstance(value, bool):
+        hours, minutes = divmod(value, 60)
+    else:
+        parts = str(value).strip().split(":")
+        try:
+            if len(parts) > 2:
+                raise ValueError
+            hours, minutes = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
+        except ValueError:
+            raise ValueError(f"invalid time {value!r} (expected HH:MM)") from None
+    if not (0 <= hours <= 23 and 0 <= minutes <= 59):
+        raise ValueError(f"invalid time {value!r} (expected HH:MM, 00:00-23:59)")
+    return time(hours, minutes)
 
 
 @dataclass
@@ -146,9 +175,10 @@ class PaletteRule:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PaletteRule:
+        _reject_unknown("palette rule", data, _RULE_KEYS)
         return cls(
-            after=_parse_time(data["after"]) if "after" in data else None,
-            before=_parse_time(data["before"]) if "before" in data else None,
+            after=parse_time(data["after"]) if "after" in data else None,
+            before=parse_time(data["before"]) if "before" in data else None,
             palette=data.get("palette", ""),
         )
 
@@ -163,9 +193,10 @@ class PaletteConfig:
     def from_dict(cls, data: dict[str, Any] | None) -> PaletteConfig:
         if not data:
             return cls()
+        _reject_unknown("palette", data, _CONFIG_KEYS)
         return cls(
             default=data.get("default", ""),
-            rules=[PaletteRule.from_dict(r) for r in data.get("rules", [])],
+            rules=[PaletteRule.from_dict(r) for r in data.get("rules") or []],
             fade_seconds=float(data.get("fade_seconds", 3.0)),
         )
 

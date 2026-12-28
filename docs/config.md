@@ -97,6 +97,13 @@ the scene doesn't include.
 
 Scenes are defined in YAML files under `scenes/`.
 
+Scene files are checked as strictly as the settings files. An unknown key (in
+the scene, a background, the palette block, a widget's `settings`, a tile group
+or a tile), an unknown effect or palette name, a bad `HH:MM` time, an invalid
+`visible_when` or a missing `threshold` all fail the scene load with a message
+naming the key. At startup that stops wideboy; when the scene is switched over
+MQTT, the switch is refused and the current scene stays.
+
 ### Metadata
 
 ```yaml
@@ -161,6 +168,9 @@ backgrounds:
   - type: procedural
     tags: [retro, game]
 ```
+
+A tag-based background takes only `speed` and `palette` under `settings`. They
+apply to every matching effect.
 
 #### Procedural effects (explicit)
 

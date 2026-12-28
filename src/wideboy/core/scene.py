@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from ..render.palette import PaletteConfig, PaletteRule
+from ..render.palette import PaletteConfig, PaletteRule, parse_time
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +33,13 @@ class BackgroundDef(_SceneModel):
     # Only show this background between these times ("HH:MM").
     after: str | None = None
     before: str | None = None
+
+    @field_validator("after", "before", mode="before")
+    @classmethod
+    def _check_time(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        return parse_time(value).strftime("%H:%M")
 
     @property
     def condition(self) -> PaletteRule | None:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import functools
+import inspect
 import logging
 import math
 import re
@@ -52,6 +53,9 @@ _DEFAULT_TEMPLATE = "{value}"
 _UNDEFINED_STATES = {"unavailable", "unknown", "none", ""}
 _TRUTHY_STATES = {"on", "true", "yes", "open", "home"}
 _FALSY_STATES = {"off", "false", "no", "closed", "not_home"}
+_VISIBLE_WHEN = ("always", "defined", "on", "off", "below", "above", "days_until")
+_NEEDS_THRESHOLD = ("below", "above", "days_until")
+_GROUP_KEYS = {"tiles", "color"}
 _NUMERIC_SPLIT = re.compile(r"^([-+]?\d[\d.,]*)(.*)$")
 
 
@@ -146,8 +150,25 @@ class Tile:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Tile:
-        valid = {k for k in cls.__init__.__code__.co_varnames if k != "self"}
-        return cls(**{k: v for k, v in d.items() if k in valid})
+        """Build a tile from scene settings. Raises ValueError on a bad key or value."""
+        where = f"tile {d.get('entity_id', '?')!r}"
+        valid = set(inspect.signature(cls).parameters)
+        unknown = set(d) - valid
+        if unknown:
+            raise ValueError(
+                f"{where}: unknown key(s) {', '.join(sorted(unknown))} "
+                f"(valid: {', '.join(sorted(valid))})"
+            )
+        if "entity_id" not in d:
+            raise ValueError(f"{where}: entity_id is required")
+        mode = d.get("visible_when", "always")
+        if mode not in _VISIBLE_WHEN:
+            raise ValueError(
+                f"{where}: visible_when {mode!r} is not one of {', '.join(_VISIBLE_WHEN)}"
+            )
+        if mode in _NEEDS_THRESHOLD and d.get("threshold") is None:
+            raise ValueError(f"{where}: visible_when {mode!r} needs a threshold")
+        return cls(**d)
 
     def is_visible(self, raw_state: str | None) -> bool:
         match self.visible_when:
@@ -248,6 +269,11 @@ class TileGroup:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> TileGroup:
+        unknown = set(d) - _GROUP_KEYS
+        if unknown:
+            raise ValueError(
+                f"tile group: unknown key(s) {', '.join(sorted(unknown))} (valid: color, tiles)"
+            )
         tiles = [Tile.from_dict(t) for t in d.get("tiles", [])]
         return cls(tiles=tiles, color=tuple(d.get("color", DEFAULT_GROUP_COLOR)))
 

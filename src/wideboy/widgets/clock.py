@@ -118,6 +118,12 @@ class ClockWidget(Widget):
         settings: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(position=position, settings=settings)
+        unknown = set(settings or {}) - set(_DEFAULTS)
+        if unknown:
+            raise ValueError(
+                f"clock: unknown setting(s) {', '.join(sorted(unknown))} "
+                f"(valid: {', '.join(sorted(_DEFAULTS))})"
+            )
         self._merged = {**_DEFAULTS, **(settings or {})}
         self._now: Callable[[], datetime] = datetime.now
         self._current: datetime | None = None
