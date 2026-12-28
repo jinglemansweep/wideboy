@@ -216,7 +216,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | starfield | calm, dark, particle | mono |
 | strobe | geometric, linear, retro | mono |
 | tetris | game, retro | neon |
-| traffic | energetic, linear | neon |
+| traffic | dark, energetic, linear | neon |
 | trench | energetic, game, nostalgic, retro | mono |
 | waves | calm, nature | ocean |
 
