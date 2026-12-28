@@ -230,7 +230,7 @@ The strobe dots on a turntable platter's edge, lit by its orange pitch lamp. Fou
 
 ![tetris](docs/screenshots/tetris.png)
 
-A falling-block puzzle played in eight narrow wells side by side, each by an autopilot with its own personality: some tidy and patient, some greedy and careless. Bevelled glass blocks slide and turn into place as they fall, with a faint ghost showing where they'll land, and some get slammed down. Completed rows flash and burst into sparks, lighting up the wall behind the well. Clearing three or four rows at once fires a bolt to a neighbouring well, pushing rows of garbage up from below. Each well speeds up as it levels up, shown on a meter beside its next-piece preview. When a well tops out its blocks grey over and crumble away, and it starts again. Tags: `game`, `retro`. Palette: `neon`.
+A falling-block puzzle played in four wide wells side by side, each by an autopilot with its own personality: some tidy and patient, some greedy and careless. Bevelled glass blocks slide and turn into place as they fall, with a faint ghost showing where they'll land, and some get slammed down. Completed rows flash and burst into sparks, lighting up the wall behind the well. Clearing two or more rows at once fires a bolt to a neighbouring well, pushing rows of garbage up from below. Each well speeds up as it levels up, shown on a meter beside its next-piece preview. When a well tops out its blocks grey over and crumble away, and it starts again. Tags: `game`, `retro`. Palette: `neon`.
 
 ### Traffic
 

@@ -24,7 +24,8 @@ _SIZE = (4, 2, 3, 3, 3, 3, 3)  # rotation box per shape
 _GARBAGE, _GHOST, _FLASH, _DEAD = 8, 9, 10, 11
 _N_CODES = 12
 
-_COLS = 10
+_COLS = 30
+_LINES_PER_LEVEL = 4
 
 
 def _rotations(k: int) -> list[np.ndarray]:
@@ -55,6 +56,7 @@ class _Well:
         self.w_bump = -0.18 * rng.uniform(0.6, 1.4)
         self.w_lines = 0.76 * rng.uniform(0.6, 1.4)
         self.slip = rng.uniform(0.04, 0.22)
+        self.w_land = -0.9 * rng.uniform(0.8, 1.2)
         self.reset(rng)
 
     def reset(self, rng: np.random.RandomState) -> None:
@@ -165,6 +167,11 @@ class _Well:
             + self.w_lines * lines
             + self.w_holes * holes * 2
             + self.w_bump * bump
+            # Landing height: prefer dropping low over stacking a tower, which
+            # the totals above can't tell apart on a wide floor
+            + self.w_land * (rows - R.mean(axis=1))
+            # and break the many ties on an open floor at random, not leftmost
+            + rng.uniform(0.0, 0.05, k)
         )
         score = np.where(ok, score, -1e6)
         order = np.argsort(-score)
@@ -185,13 +192,13 @@ class _Well:
 
 
 class _TetrisEffect(Effect):
-    """Six falling-block wells, side by side, each played by an autopilot.
+    """Four wide falling-block wells, side by side, each played by an autopilot.
 
-    Bevelled glass blocks fall into narrow wells, each with its own
+    Bevelled glass blocks fall into wide wells, each with its own
     player: some tidy and patient, some greedy and careless. Pieces slide
     and turn into place as they fall, with a faint ghost showing where they
     will land, and some get slammed down. Completed rows flash white and
-    burst into sparks. Clearing three or four rows at once fires a bolt to
+    burst into sparks. Clearing two or more rows at once fires a bolt to
     a neighbouring well, which then has rows of garbage pushed up from
     below. Each well speeds up as it levels up. When one tops out its
     blocks grey over from the bottom and crumble away, and it starts afresh.
@@ -216,7 +223,7 @@ class _TetrisEffect(Effect):
         self._rng = rng = np.random.RandomState(7)
         b = self._b = max(1, int(round(4 * s)))
         self._rows = rows = max(4, h // b)
-        stride = max(_COLS * b + 4 * b + 8, int(round(96 * s)))
+        stride = max(_COLS * b + 4 * b + 8, int(round(192 * s)))
         self._n = n = max(1, w // stride)
         well_w = _COLS * b
         panel = 4 * b + 4
@@ -327,7 +334,7 @@ class _TetrisEffect(Effect):
                 for cc in range(0, _COLS, 2):
                     x, y = self._cell_xy(wl, rr, cc)
                     self._emit(x, y, 2, _FLASH, 40 * self._s)
-            if len(full) >= 3 and self._n > 1:
+            if len(full) >= 2 and self._n > 1:
                 nb = [j for j in (wl.idx - 1, wl.idx + 1) if 0 <= j < self._n]
                 to = nb[int(self._rng.randint(0, len(nb)))]
                 self._bolts.append([float(wl.idx), float(to), 0.0, float(len(full) - 1)])
@@ -345,7 +352,7 @@ class _TetrisEffect(Effect):
         wl.board[:] = 0
         wl.board[wl.rows - len(rest) :] = rest
         wl.lines += len(full)
-        wl.level = wl.lines // 8
+        wl.level = wl.lines // _LINES_PER_LEVEL
 
     def _garbage(self, wl: _Well) -> None:
         g = wl.pending_garbage
@@ -404,7 +411,7 @@ class _TetrisEffect(Effect):
             # Slide and turn towards the plan
             wl.move_t -= dt
             if wl.move_t <= 0 and (rot != trot or col != tcol):
-                wl.move_t = 0.07
+                wl.move_t = 0.04
                 if rot != trot:
                     nrot = (rot + 1) % 4
                     for kick in (0, -1, 1):
@@ -586,7 +593,7 @@ class _TetrisEffect(Effect):
             if mx + 1 >= w:
                 continue
             top, bot = int(h * 0.35), h - 2
-            frac = (wl.lines % 8) / 8.0
+            frac = (wl.lines % _LINES_PER_LEVEL) / _LINES_PER_LEVEL
             fy = int(bot - (bot - top) * frac)
             frame[top:bot, mx] += self._panel_c * 0.3
             frame[fy:bot, mx] = self._panel_c * 1.6
