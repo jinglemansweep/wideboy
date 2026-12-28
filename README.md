@@ -164,7 +164,7 @@ Wrapped Christmas presents, rendered as shaded 3D boxes with patterned paper, ri
 
 ![primes](docs/screenshots/primes.png)
 
-A machine counting up through the primes. Every whole number scrolls past on a tape, six to a column, so the primes (after 2 and 3) can only land on two rows and the multiples of 2 and 3 fall into stripes. Each composite lights up in the colour of its smallest prime factor as the sieve strikes it, then dims; each prime flares and keeps a glow, and twin primes are linked. A strip under the tape plots the gap since the previous prime. On the left an odometer rolls to each new prime above its index and a running histogram of gaps. A new record gap flashes and is bracketed on the tape. Tags: `geometric`, `dark`, `calm`. Palette: `neon`.
+A machine counting up through the primes. Every whole number scrolls past on a tape, six to a column, so the primes (after 2 and 3) can only land on two rows and the multiples of 2 and 3 fall into stripes. Each composite lights up in the colour of its smallest prime factor as the sieve strikes it, then dims; each prime flares and keeps a glow, and twin primes are linked. A strip under the tape plots the gap since the previous prime, and a small histogram at the bottom centre keeps a running count of gap sizes, lighting the latest. A new record gap flashes the histogram and is bracketed on the tape. Tags: `geometric`, `dark`, `calm`. Palette: `neon`.
 
 ### Rings
 

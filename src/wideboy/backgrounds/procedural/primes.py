@@ -10,25 +10,6 @@ from ._utils import add_kernel, glow_kernel
 
 _LIMIT = 1_000_000
 
-_GLYPH_DATA: dict[str, list[str]] = {
-    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-    "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-    "3": ["01110", "10001", "00001", "00110", "00001", "10001", "01110"],
-    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-    "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-    "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-    "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-    "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-    "#": ["00000", "01010", "11111", "01010", "11111", "01010", "00000"],
-    " ": ["00000"] * 7,
-}
-_GLYPHS = {
-    ch: np.array([[c == "1" for c in row] for row in rows], dtype=bool)
-    for ch, rows in _GLYPH_DATA.items()
-}
-
 _SPF: np.ndarray | None = None
 
 
@@ -56,10 +37,10 @@ class _PrimesEffect(Effect):
     2 and 3 fall into stripes. Each composite lights up in the colour of
     its smallest prime factor as the sieve strikes it, then dims; each
     prime flares bright and keeps a glow, and twin primes are joined by a
-    link. A strip under the tape plots the gap since the previous prime.
-    On the left an odometer rolls to each new prime above its index and a
-    running histogram of gaps. A new record gap flashes and is bracketed
-    on the tape. The count speeds up as primes thin out, and starts over
+    link. A strip under the tape plots the gap since the previous prime,
+    and a small histogram at the bottom centre keeps a running count of
+    gap sizes, lighting the latest. A new record gap flashes the
+    histogram and is bracketed on the tape. The count speeds up as primes thin out, and starts over
     when it nears a million.
     """
 
@@ -88,10 +69,8 @@ class _PrimesEffect(Effect):
         self._top = max(0, int(round(2 * s)))
         self._tape_h = 6 * self._rh
         self._strip_y0 = min(h, self._top + self._tape_h + max(1, int(round(2 * s))))
-        self._left = min(int(round(150 * s)), w // 3)
-        self._tape_x0 = self._left + max(1, int(round(4 * s)))
+        self._tape_x0 = 0
         self._ncols = max(1, (w - self._tape_x0) // self._cw + 2)
-        self._dig = max(1, int(round(3 * s)))
         # Cell dot: a rounded square with a 1px gutter
         cw, rh = self._cw, self._rh
         u = np.arange(cw)[None, :]
@@ -114,12 +93,9 @@ class _PrimesEffect(Effect):
         self._head = 1.0  # numbers revealed so far
         self._last_prime = 2
         self._prev_prime = 2
-        self._index = 0
         self._gaps = np.zeros(self._N_GAPS, dtype=np.int64)
         self._record = 0
         self._records: list[tuple[int, int, float]] = []  # (from, to, time)
-        self._roll: list[tuple[str, str, float]] = []
-        self._shown = "2"
         self._flash = 0.0
         self._rec_flash = 0.0
         self._time = 0.0
@@ -134,8 +110,6 @@ class _PrimesEffect(Effect):
             np.add.at(self._gaps, gi, 1)
             self._record = int(gaps.max())
             self._last_prime, self._prev_prime = int(ps[-1]), int(ps[-2])
-            self._index = len(ps) - 1
-            self._shown = str(self._last_prime)
         self._head = float(start)
 
     # ------------------------------------------------------------ simulation
@@ -165,7 +139,6 @@ class _PrimesEffect(Effect):
     def _on_prime(self, p: int) -> None:
         gap = p - self._last_prime
         self._prev_prime, self._last_prime = self._last_prime, p
-        self._index += 1
         if gap > 0:
             gi = min(self._N_GAPS - 1, gap // 2 - 1) if gap >= 2 else 0
             self._gaps[gi] += 1
@@ -173,11 +146,6 @@ class _PrimesEffect(Effect):
                 self._records.append((self._prev_prime, p, self._time))
                 self._rec_flash = 1.0
             self._record = max(self._record, gap)
-        old, new = self._shown, str(p)
-        self._shown = new
-        width = max(len(old), len(new))
-        old, new = old.rjust(width), new.rjust(width)
-        self._roll = [(a, b, self._time) for a, b in zip(old, new)]
         self._flash = 1.0
         self._flares.append((p, self._time))
 
@@ -216,17 +184,11 @@ class _PrimesEffect(Effect):
         )
         bg = np.broadcast_to(dim * 0.2 + 3, (h, w, 3)).astype(np.float32).copy()
         # Left console panel and the tape gutter
-        if self._left > 0:
-            bg[:, : self._left] += dim * 0.08 + 3
-            bg[:, min(w - 1, self._left)] += boost(sec) * 0.2
         y0 = self._strip_y0
         if y0 < h:
             bg[y0:, self._tape_x0 :] += boost(sec) * 0.03
             bg[min(h - 1, y0), self._tape_x0 :] += boost(sec) * 0.1
         self._bg = bg
-        self._digit_col = boost(pri)
-        self._digit_flash = boost(hi, 255)
-        self._index_col = boost(acc) * 0.6
         self._hist_col = boost(sec) * 0.75
         self._hist_hi = boost(hi)
         self._gap_col = boost(acc) * 0.8
@@ -252,9 +214,7 @@ class _PrimesEffect(Effect):
 
         frame = self._bg.copy()
         self._draw_tape(frame)
-        self._draw_console(frame)
-        if self._rec_flash > 0:
-            frame[:, : self._left] += self._rec_col * (self._rec_flash**2) * 0.15
+        self._draw_hist(frame)
         np.clip(frame, 0, 255, out=frame)
         return frame.astype(np.uint8)
 
@@ -351,64 +311,36 @@ class _PrimesEffect(Effect):
                     if self._tape_x0 <= xe < w:
                         frame[max(0, y - 2) : y + 1, xe] += self._rec_col * f
 
-    def _glyph(self, ch: str) -> np.ndarray:
-        g = _GLYPHS.get(ch, _GLYPHS[" "])
-        k = self._dig
-        return np.repeat(np.repeat(g, k, 0), k, 1)
-
-    def _draw_console(self, frame: np.ndarray) -> None:
-        h, k = self._h, self._dig
-        left = self._left
-        gw, gh = 5 * k, 7 * k
-        if left < 6 * (gw + k) or h < gh + 20 * self._s:
+    def _draw_hist(self, frame: np.ndarray) -> None:
+        """Running histogram of gaps 2..36 in a small panel at the bottom centre."""
+        h, w, s = self._h, self._w, self._s
+        bw = max(2, int(round(4 * s)))
+        pad = max(1, int(round(3 * s)))
+        pw = self._N_GAPS * bw + 2 * pad
+        y0 = self._strip_y0 + 1
+        if w < pw + 8 or h - y0 < 4:
             return
-        # Odometer: each changed digit rolls up into place
-        width = len(self._roll) or len(self._shown)
-        x = (left - width * (gw + k) + k) // 2
-        y = max(0, int(round(4 * self._s)))
-        col = self._digit_col * (1 - self._flash * 0.5) + self._digit_flash * self._flash * 0.5
-        roll = self._roll or [(c, c, -1.0) for c in self._shown]
-        for a, b, t0 in roll:
-            p = min(1.0, (self._time - t0) / 0.18) if t0 >= 0 and a != b else 1.0
-            off = int(round((1.0 - (1 - p) ** 2) * (gh + k)))
-            stack = np.zeros((2 * gh + k, gw), dtype=bool)
-            stack[:gh] = self._glyph(a)
-            stack[gh + k :] = self._glyph(b)
-            win = stack[off : off + gh]
-            ys, xs = np.nonzero(win)
-            frame[y + ys, x + xs] = col
-            x += gw + k
-        # Index of this prime
-        idx = "#" + str(self._index + 1)
-        iy = y + gh + max(2, int(round(3 * self._s)))
-        ix = (left - len(idx) * 6 + 1) // 2
-        for ch in idx:
-            ys, xs = np.nonzero(_GLYPHS.get(ch, _GLYPHS[" "]))
-            m = (iy + ys < h) & (ix + xs < left)
-            frame[iy + ys[m], ix + xs[m]] = self._index_col
-            ix += 6
-        # Histogram of gaps 2..36
-        hy1 = h - max(1, int(round(3 * self._s)))
-        hy0 = iy + 7 + max(2, int(round(4 * self._s)))
-        hh = hy1 - hy0
-        if hh < 3:
-            return
-        bw = max(1, (left - 16) // self._N_GAPS)
-        hx = (left - bw * self._N_GAPS) // 2
+        x0 = (w - pw) // 2
+        # Dark backing over the gap strip; a record gap makes its rim flash
+        frame[y0:h, x0 : x0 + pw] = (
+            frame[y0:h, x0 : x0 + pw] * 0.15 + self._bg[y0:h, x0 : x0 + pw] * 0.5
+        )
+        rim = self._hist_col * 0.35 + self._rec_col * (self._rec_flash**2) * 0.8
+        frame[y0, x0 : x0 + pw] = rim
+        frame[y0:h, x0] = rim
+        frame[y0:h, x0 + pw - 1] = rim
+        hy1 = h - 1
+        hh = hy1 - (y0 + 2)
         lg = np.log1p(self._gaps.astype(np.float64))
         top = max(1e-6, float(lg.max()))
-        last = self._last_prime - self._prev_prime
+        last = min(self._N_GAPS - 1, (self._last_prime - self._prev_prime) // 2 - 1)
         for i in range(self._N_GAPS):
             bh = int(round(lg[i] / top * hh))
-            bx = hx + i * bw
+            bx = x0 + pad + i * bw
             if bh > 0:
-                c = (
-                    self._hist_hi
-                    if (i == min(self._N_GAPS - 1, last // 2 - 1) and self._flash > 0)
-                    else self._hist_col
-                )
-                frame[hy1 - bh : hy1, bx : bx + max(1, bw - 1)] = c
-            frame[hy1, bx : bx + max(1, bw - 1)] += self._hist_col * 0.25
+                c = self._hist_hi if (i == last and self._flash > 0) else self._hist_col
+                frame[hy1 - bh : hy1, bx : bx + bw - 1] = c
+            frame[hy1, bx : bx + bw - 1] += self._hist_col * 0.25
 
 
 primes = _PrimesEffect()
