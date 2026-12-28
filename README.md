@@ -116,7 +116,7 @@ Slow flowing silk of palette colour. A diagonal colour loop drifts across the pa
 
 ![life](docs/screenshots/life.png)
 
-Conway's Game of Life cellular automaton. Tags: `abstract`, `calm`, `geometric`, `retro`. Palette: `neon`.
+Four rival colonies living by the rules of Conway's Game of Life, under glass. Cells glow as soft round dots that fade in as they're born and leave embers as they die. A newborn cell takes the colour of most of its three parents, so colonies grow, clash and take ground from each other. Every so often a spore splashes a fresh patch of life into a quiet stretch with a ripple of light, and now and then a glider gun is planted at one end and fires gliders down the panel. When the dish settles, a bright plough line sweeps across and sows it afresh. Tags: `abstract`, `calm`, `geometric`, `retro`. Palette: `neon`.
 
 ### Lightning
 
