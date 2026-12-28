@@ -104,7 +104,7 @@ A cosy living room panorama: a snowy window between curtains, an armchair, a bri
 
 ![flappy](docs/screenshots/flappy.png)
 
-AI-controlled flappy bird with organic movement. Tags: `game`, `retro`. Palette: `neon`.
+A little bird with a lantern flapping through a crystal cave. An autopilot steers it between jagged stalactites and stalagmites while its lantern lights the rock around it; crystals glow in the palette colours and glow-worm threads hang from the ceiling. It scores a point for every gap and keeps a best score, but now and then it clips the rock: a burst of feathers, a jolt, a tumble and a fade back to the start. Bats flutter past in the background from time to time. Tags: `game`, `retro`. Palette: `neon`.
 
 ### Gradient
 
