@@ -197,7 +197,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | flappy | game, retro | neon |
 | gradient | abstract, calm | ocean |
 | life | abstract, calm, geometric, retro | neon |
-| lightning | dark, energetic | neon |
+| lightning | dark, energetic, nature | neon |
 | mandelbrot | abstract, geometric | sunset |
 | matrix | dark, retro | forest |
 | outrun | energetic, game, nostalgic, retro | sunset |

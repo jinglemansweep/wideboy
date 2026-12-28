@@ -122,7 +122,7 @@ Conway's Game of Life cellular automaton. Tags: `abstract`, `calm`, `geometric`,
 
 ![lightning](docs/screenshots/lightning.png)
 
-Branching lightning bolts. Tags: `energetic`, `dark`. Palette: `neon`.
+A thunderstorm rolling over dark hills. Two layers of cloud drift overhead while rain slants down. Every few seconds lightning strikes: a jagged, branching bolt flickers through its return strokes, glowing and lighting up the clouds and hills around it, then fades through an afterglow. Sheet lightning flashes inside the clouds in between, and the odd bolt arcs from cloud to cloud. Tags: `energetic`, `dark`, `nature`. Palette: `neon`.
 
 ### Mandelbrot
 

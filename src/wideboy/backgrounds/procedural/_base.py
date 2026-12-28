@@ -9,6 +9,8 @@ class Effect:
     name: str = ""
     default_palette: str = "neon"
     tags: tuple[str, ...] = ()
+    # Effect time (s) scripts/capture_effects.py screenshots at; None = its default
+    capture_at: float | None = None
 
     def __call__(self, t: float, w: int, h: int, palette: Palette) -> np.ndarray:
         raise NotImplementedError

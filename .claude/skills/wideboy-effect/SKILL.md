@@ -152,7 +152,8 @@ x = _XEffect()     module singleton, imported by _registry.py
       alphabetically), and the "Available tags" list if a tag is new
 - [ ] `tests/test_effects.py`: hard-coded counts (4 asserts)
 - [ ] `.venv/bin/python scripts/capture_effects.py <name>` writes `docs/screenshots/<name>.png`
-      (Read it to check)
+      (Read it to check). It shoots at t=30 s; if that misses the effect's beat, set
+      `capture_at = <seconds>` on the effect class (lightning does)
 - [ ] `bench_effect.py <name> --all-palettes` passes with no OVER BUDGET flag
 - [ ] `check_docs.py` passes
 - [ ] `.venv/bin/pytest`, `.venv/bin/ruff check .`, `.venv/bin/ruff format .`

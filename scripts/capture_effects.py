@@ -40,7 +40,8 @@ def main() -> None:
         bg = ProceduralBackground({"effect": name, "speed": 1.0})
 
         dt = 1.0 / FPS
-        for _ in range(int(DURATION * FPS)):
+        at = EFFECTS[name].capture_at or DURATION
+        for _ in range(int(round(at * FPS))):
             bg.update(dt)
             bg.render(surface)
         path = OUT_DIR / f"{name}.png"
