@@ -62,7 +62,7 @@ A row of pillar candles and tall tapers on a glossy table among pine sprigs, hol
 
 ![cityscape](docs/screenshots/cityscape.png)
 
-Procedural neon city skyline. Tags: `nostalgic`, `energetic`, `dark`. Palette: `neon`.
+A city skyline at night, scrolling past in three layers of depth. Far towers fade into the haze under a moonlit, starry sky while nearer blocks with spires, crowns and masts pass in front. Windows switch on and off as people come and go, and the city slowly fills up and empties again. Neon signs glow on the nearer buildings, one flickering every so often. Rooftop warning lights blink, cars run along the street, a lit train crosses the viaduct now and then, and planes drift over with their strobes flashing. Tags: `nostalgic`, `energetic`, `dark`. Palette: `neon`.
 
 ### Conveyor
 
