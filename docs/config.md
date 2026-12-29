@@ -190,7 +190,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (41)
+#### Available effects (42)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -212,6 +212,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | fireworks | energetic, newyear | neon |
 | flappy | game, retro | neon |
 | gradient | abstract, calm | ocean |
+| lavalamp | abstract, calm, liquid | sunset |
 | life | abstract, calm, geometric, retro | neon |
 | lightning | dark, energetic, nature | neon |
 | mandelbrot | abstract, geometric | sunset |

@@ -27,6 +27,7 @@ from .fireplace import fireplace
 from .fireworks import fireworks
 from .flappy import flappy
 from .gradient import gradient_scroll
+from .lavalamp import lavalamp
 from .life import life
 from .lightning import lightning
 from .mandelbrot import mandelbrot
@@ -95,6 +96,7 @@ EFFECTS = {
     encounters.name: encounters,
     fireworks.name: fireworks,
     countdown.name: countdown,
+    lavalamp.name: lavalamp,
 }
 
 

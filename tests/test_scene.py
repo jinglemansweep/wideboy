@@ -234,7 +234,7 @@ def test_tag_expansion_in_factory(tmp_path):
     scene = load_scene(str(tmp_path / "test.yml"))
     palettes = load_palettes("palettes.yml")
     bg = build_background(scene, palette_definitions=palettes)
-    assert set(bg.effect_names()) == {"rings", "slosh"}
+    assert set(bg.effect_names()) == {"lavalamp", "rings", "slosh"}
     assert bg.current_effect in bg.effect_names()
 
 

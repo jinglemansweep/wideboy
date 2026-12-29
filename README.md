@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-41 procedural background effects with tag-based selection and auto-rotation.
+42 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -123,6 +123,12 @@ A little bird with a lantern flapping through a crystal cave. An autopilot steer
 ![gradient](docs/screenshots/gradient.png)
 
 Slow flowing silk of palette colour. A diagonal colour loop drifts across the panel, bent by two interfering warps so the bands meander and pinch, with soft fold shading like light on draped fabric. Every few seconds a bright sheen sweeps across with a scatter of glints. Tags: `abstract`, `calm`. Palette: `ocean`.
+
+### Lava Lamp
+
+![lavalamp](docs/screenshots/lavalamp.png)
+
+Wax blobs rising and sinking in a wide lava lamp. A dozen metaballs heat up in the molten pool along the bottom, rise and stretch as they go, then cool at the top and sink back. Where they meet they merge into one glowing body with a bright waxy rim, and pinch apart again as they drift. Every so often the pool surges and a fresh blob bulges up out of it, while a cold blob resting at the bottom melts back in. Tags: `abstract`, `calm`, `liquid`. Palette: `sunset`.
 
 ### Life
 
@@ -264,7 +270,7 @@ Night swell rolling in from the horizon under a low moon. Swells grow as they ne
 
 ## Features
 
-- **41 procedural effects** with tag-based selection and auto-rotation
+- **42 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Occasion switches**: festive, New Year (or any seasonal) effects only rotate while their HA switch is on
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
@@ -302,7 +308,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (41 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (42 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim
