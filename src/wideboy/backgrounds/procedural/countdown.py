@@ -324,22 +324,22 @@ class _CountdownEffect(Effect):
         # Brightness kick on each second, fading through it
         since = (seconds - tick) if phase == CELEBRATE else (tick - seconds)
         pulse = math.exp(-max(0.0, since) * 5.0)
+        # Count and greeting sit at the bottom of the panel, clear of widgets
+        # (the tile grid's top rows) along the top
+        ink = h * 0.5
+        low = h - ink / 2 - max(1.0, h * 0.04)
         if phase == COUNT:
-            self._draw_text(
-                frame, light, count_text(seconds), h * 0.56, h * 0.4, glow=0.5 + 0.4 * pulse
-            )
-            self._draw_text(frame, light, f"UNTIL {year}", h * 0.15, h * 0.86, glow=0.3)
+            self._draw_text(frame, light, count_text(seconds), ink, low, glow=0.5 + 0.4 * pulse)
         elif phase == MINUTE:
             self._draw_text(
                 frame,
                 light,
                 str(tick),
-                h * 0.6,
-                h * 0.4,
+                ink,
+                low,
                 scale=1 + 0.12 * pulse,
                 glow=0.5 + 0.6 * pulse,
             )
-            self._draw_text(frame, light, f"SECONDS TO {year}", h * 0.15, h * 0.86, glow=0.3)
         elif phase == FINAL:
             self._draw_text(
                 frame,
@@ -356,7 +356,7 @@ class _CountdownEffect(Effect):
             hue = (np.arange(n) / n * 1.5 + self._time * 0.25) % 1.0
             cols = sample_palette(self._cycle, hue)
             self._draw_text(
-                frame, light, text, h * 0.56, h * 0.48, colors=cols, bounce=h * 0.04, glow=0.7
+                frame, light, text, ink, low - h * 0.03, colors=cols, bounce=h * 0.03, glow=0.7
             )
         add_bloom(frame, light, 1.0)
         self._draw_confetti(frame)
