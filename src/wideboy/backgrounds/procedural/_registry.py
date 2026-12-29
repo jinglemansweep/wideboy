@@ -37,6 +37,7 @@ from .plasma import plasma
 from .polyhedrons import polyhedrons
 from .presents import presents
 from .primes import primes
+from .reaction import reaction
 from .rings import rings
 from .santa import santa
 from .scanlines import scanlines
@@ -97,6 +98,7 @@ EFFECTS = {
     fireworks.name: fireworks,
     countdown.name: countdown,
     lavalamp.name: lavalamp,
+    reaction.name: reaction,
 }
 
 

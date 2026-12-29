@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-42 procedural background effects with tag-based selection and auto-rotation.
+43 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -184,6 +184,12 @@ Wrapped Christmas presents, rendered as shaded 3D boxes with patterned paper, ri
 
 A machine counting up through the primes. Every whole number scrolls past on a tape, six to a column, so the primes (after 2 and 3) can only land on two rows and the multiples of 2 and 3 fall into stripes. Each composite lights up in the colour of its smallest prime factor as the sieve strikes it, then dims; each prime flares and keeps a glow, and twin primes are linked. A strip under the tape plots the gap since the previous prime, and a small histogram at the bottom centre keeps a running count of gap sizes, lighting the latest. A new record gap flashes the histogram and is bracketed on the tape. Tags: `geometric`, `dark`, `calm`. Palette: `neon`.
 
+### Reaction Diffusion
+
+![reaction](docs/screenshots/reaction.png)
+
+Gray-Scott reaction-diffusion growing coral, spots and worms. Two simulated chemicals feed and consume each other, growing organic patterns that split, branch and creep. The feed and kill rates vary along the panel and drift slowly, so one stretch breeds dividing spots while another grows coral or a labyrinth, each zone in its own shade, and the borders between them shift. Every so often fresh drops are seeded into the quietest stretch, and a dish that dies out or saturates is reseeded. A soft emboss makes the patterns read as raised wax. Tags: `abstract`, `calm`, `nature`. Palette: `ocean`.
+
 ### Rings
 
 ![rings](docs/screenshots/rings.png)
@@ -270,7 +276,7 @@ Night swell rolling in from the horizon under a low moon. Swells grow as they ne
 
 ## Features
 
-- **42 procedural effects** with tag-based selection and auto-rotation
+- **43 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Occasion switches**: festive, New Year (or any seasonal) effects only rotate while their HA switch is on
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
@@ -308,7 +314,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (42 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (43 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim
