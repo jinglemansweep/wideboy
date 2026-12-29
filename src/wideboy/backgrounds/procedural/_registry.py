@@ -51,6 +51,7 @@ from .strobe import strobe
 from .tetris import tetris
 from .traffic import traffic
 from .trench import trench
+from .tunnel import tunnel
 from .waves import waves
 
 logger = logging.getLogger(__name__)
@@ -99,6 +100,7 @@ EFFECTS = {
     countdown.name: countdown,
     lavalamp.name: lavalamp,
     reaction.name: reaction,
+    tunnel.name: tunnel,
 }
 
 

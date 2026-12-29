@@ -190,7 +190,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (43)
+#### Available effects (44)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -236,6 +236,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | tetris | game, retro | neon |
 | traffic | dark, energetic, linear | neon |
 | trench | energetic, game, nostalgic, retro | mono |
+| tunnel | abstract, energetic, retro | neon |
 | waves | calm, nature | ocean |
 
 #### Other background types

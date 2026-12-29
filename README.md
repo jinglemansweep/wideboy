@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-43 procedural background effects with tag-based selection and auto-rotation.
+44 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -268,6 +268,12 @@ A motorway at night seen from above. Two lanes each way flow past a central rese
 
 Death Star trench assault -- a chase-cam run through a zooming trench, weaving between full-height wall buttresses and gun turrets that protrude from the sides. Tags: `game`, `retro`, `nostalgic`, `energetic`. Palette: `mono`.
 
+### Tunnel
+
+![tunnel](docs/screenshots/tunnel.png)
+
+Demoscene tunnel: flying down a panelled tube of light. The classic lookup-table tunnel, squashed into an ellipse so its walls fill the wide panel. Glowing seams and lit panels rush past, the tube slowly twists and the vanishing point wanders as if the tunnel bends. Bright light rings appear out of the fog and sweep past the camera. Every so often the ship surges: the walls blur by at several times the speed, the twist reverses and (with flashes on) the fog lights up. Tags: `abstract`, `energetic`, `retro`. Palette: `neon`.
+
 ### Waves
 
 ![waves](docs/screenshots/waves.png)
@@ -276,7 +282,7 @@ Night swell rolling in from the horizon under a low moon. Swells grow as they ne
 
 ## Features
 
-- **43 procedural effects** with tag-based selection and auto-rotation
+- **44 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Occasion switches**: festive, New Year (or any seasonal) effects only rotate while their HA switch is on
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
@@ -314,7 +320,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (43 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (44 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim
