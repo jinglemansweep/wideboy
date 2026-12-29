@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-45 procedural background effects with tag-based selection and auto-rotation.
+46 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -63,6 +63,12 @@ A row of pillar candles and tall tapers on a glossy table among pine sprigs, hol
 ![cityscape](docs/screenshots/cityscape.png)
 
 A city skyline at night, scrolling past in three layers of depth. Far towers fade into the haze under a moonlit, starry sky while nearer blocks with spires, crowns and masts pass in front. Windows switch on and off as people come and go, and the city slowly fills up and empties again. Neon signs glow on the nearer buildings, one flickering every so often. Rooftop warning lights blink, cars run along the street, a lit train crosses the viaduct now and then, and planes drift over with their strobes flashing. Tags: `nostalgic`, `energetic`, `dark`. Palette: `neon`.
+
+### Contraption
+
+![contraption](docs/screenshots/contraption.png)
+
+An endless Rube Goldberg-style machine on a workshop bench. The camera pans along a chain of gizmos put together at random, each one passing a marble on to the next. A bucket elevator lifts it to rattle down zigzag ramps, a row of dominoes topples, a seesaw flings a marble into a funnel, and a sinking bucket hauls a gate open on a pulley. A Newton's cradle swings, a falling hammer rings a bell, a lever flicks a dart into a balloon that bursts in confetti, and a cannon fires the marble through a hoop. Spent gizmos stay in their end state on the left, ready ones wait on the right, and each has a status lamp that blinks while it fires. Big gears turn on the pegboard wall behind. Tags: `energetic`, `nostalgic`. Palette: `sunset`.
 
 ### Conveyor
 
@@ -288,7 +294,7 @@ Night swell rolling in from the horizon under a low moon. Swells grow as they ne
 
 ## Features
 
-- **45 procedural effects** with tag-based selection and auto-rotation
+- **46 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Occasion switches**: festive, New Year (or any seasonal) effects only rotate while their HA switch is on
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
@@ -326,7 +332,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (45 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (46 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim

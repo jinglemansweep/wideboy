@@ -17,6 +17,7 @@ from .breakout import breakout
 from .bubbles import bubbles
 from .candles import candles
 from .cityscape import cityscape
+from .contraption import contraption
 from .conveyor import conveyor
 from .countdown import countdown
 from .crackers import crackers
@@ -103,6 +104,7 @@ EFFECTS = {
     reaction.name: reaction,
     tunnel.name: tunnel,
     reeltoreel.name: reeltoreel,
+    contraption.name: contraption,
 }
 
 

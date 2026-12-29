@@ -190,7 +190,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (45)
+#### Available effects (46)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -202,6 +202,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | bubbles | calm, nature, particle | ocean |
 | candles | calm, festive | sunset |
 | cityscape | dark, energetic, nostalgic | neon |
+| contraption | energetic, nostalgic | sunset |
 | conveyor | linear, retro | neon |
 | countdown | calm, newyear | neon |
 | crackers | energetic, festive | sunset |
@@ -500,8 +501,8 @@ When MQTT is enabled, wideboy publishes Home Assistant discovery entities:
 | `fg_brightness` | Number | `fg_brightness` | Widget brightness (0-100%) |
 | `speed` | Number | `speed` | Animation speed multiplier (0.1-5.0) |
 | `interval` | Number | `interval` | Seconds between effect rotations (5-3600, default 60) |
-| `shake` | Switch | `shake` | Screen shake on impacts (airwolf, breakout, conveyor, encounters, flappy, snowballs); off by default |
-| `flash` | Switch | `flash` | Full-screen flashes (airwolf, breakout, encounters, equalizer, fairylights, lightning, presents, starfield); off by default, which keeps only local light |
+| `shake` | Switch | `shake` | Screen shake on impacts (airwolf, breakout, contraption, conveyor, encounters, flappy, snowballs); off by default |
+| `flash` | Switch | `flash` | Full-screen flashes (airwolf, breakout, contraption, encounters, equalizer, fairylights, lightning, presents, starfield); off by default, which keeps only local light |
 | `scene` | Select | `scene` | Switch scene file |
 | `effect` | Select | `effect` | Pin an effect from the scene, or `auto` to rotate |
 | `tag` | Select | `tag` | Rotate only effects with this tag, or `all` |
