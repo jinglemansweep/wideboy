@@ -325,18 +325,19 @@ class _CountdownEffect(Effect):
         since = (seconds - tick) if phase == CELEBRATE else (tick - seconds)
         pulse = math.exp(-max(0.0, since) * 5.0)
         # Count and greeting sit at the bottom of the panel, clear of widgets
-        # (the tile grid's top rows) along the top
+        # Count and greeting are centred at half the panel height, leaving the
+        # top quarter clear for a row of tile-grid widgets (14 px on a 64 px panel)
         ink = h * 0.5
-        low = h - ink / 2 - max(1.0, h * 0.04)
+        mid = h / 2
         if phase == COUNT:
-            self._draw_text(frame, light, count_text(seconds), ink, low, glow=0.5 + 0.4 * pulse)
+            self._draw_text(frame, light, count_text(seconds), ink, mid, glow=0.5 + 0.4 * pulse)
         elif phase == MINUTE:
             self._draw_text(
                 frame,
                 light,
                 str(tick),
                 ink,
-                low,
+                mid,
                 scale=1 + 0.12 * pulse,
                 glow=0.5 + 0.6 * pulse,
             )
@@ -355,9 +356,7 @@ class _CountdownEffect(Effect):
             n = len(text.replace(" ", ""))
             hue = (np.arange(n) / n * 1.5 + self._time * 0.25) % 1.0
             cols = sample_palette(self._cycle, hue)
-            self._draw_text(
-                frame, light, text, ink, low - h * 0.03, colors=cols, bounce=h * 0.03, glow=0.7
-            )
+            self._draw_text(frame, light, text, ink, mid, colors=cols, bounce=h * 0.03, glow=0.7)
         add_bloom(frame, light, 1.0)
         self._draw_confetti(frame)
 
