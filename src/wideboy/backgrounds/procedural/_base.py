@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import time
 
 import numpy as np
 
@@ -13,6 +14,12 @@ class Effect:
     tags: tuple[str, ...] = ()
     # Effect time (s) scripts/capture_effects.py screenshots at; None = its default
     capture_at: float | None = None
+    # Local wall-clock time (ISO, e.g. "2026-12-31T23:59:55") the screenshot shows,
+    # for effects that read ``now``; None = the clock is not frozen
+    capture_wall_time: str | None = None
+    # Wall clock (epoch seconds) for effects that show real time. Screenshots and
+    # tests replace it on the instance.
+    now = staticmethod(time.time)
     # Whole-frame screen shake on impacts; set for every effect by set_shake()
     shake_enabled: bool = False
     # Whole-frame flashes (explosions, jumps, lightning); set by set_flash()

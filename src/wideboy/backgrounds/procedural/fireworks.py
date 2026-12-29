@@ -66,7 +66,9 @@ def add_bloom(frame: np.ndarray, light: np.ndarray, strength: float) -> None:
     """Add a soft half-res glow of an additive light buffer to ``frame``."""
     if light.shape[0] < 4 or light.shape[1] < 4:
         return
-    half = box_blur(_half(light), 3)
+    # Clamp hot spots so a burst core blooms round rather than as a bright box
+    half = np.minimum(_half(light), 320.0)
+    half = box_blur(box_blur(half, 2), 1)
     half *= strength
     _add_up(frame, half)
 
@@ -335,9 +337,15 @@ class FireworkShow:
         sub += (smoke_col - sub) * alpha
 
     def draw_light(self, frame: np.ndarray, bloom: float = 1.2) -> None:
+        light = np.zeros_like(frame)
+        self.render_light(light)
+        frame += light
+        add_bloom(frame, light, bloom)
+
+    def render_light(self, light: np.ndarray) -> None:
+        """Add the additive light of sparks, rockets and burst cores to ``light``."""
         h, w = self.h, self.w
         idx, x, y = self._visible((self.life > 0) & (self.kind != _SMOKE))
-        light = np.zeros((h, w, 3), dtype=np.float32)
         if len(idx):
             a = self.life[idx] / self.max[idx]
             k = self.kind[idx]
@@ -362,7 +370,7 @@ class FireworkShow:
             )
             flat = y * w + x
             for ch in range(3):
-                light[..., ch] = np.bincount(flat, weights=c[:, ch], minlength=h * w).reshape(h, w)
+                light[..., ch] += np.bincount(flat, weights=c[:, ch], minlength=h * w).reshape(h, w)
         for r in self.rockets:
             rx, ry = int(r["x"]), int(r["y"])
             if 0 <= rx < w and 0 <= ry < h:
@@ -371,8 +379,6 @@ class FireworkShow:
             if age < 0.4:
                 s = math.exp(-age * 14.0) * (0.9 if big else 0.55)
                 add_kernel(light, self._core, int(bx), int(by), (bcol * 0.5 + _WHITE * 0.5) * s)
-        frame += light
-        add_bloom(frame, light, bloom)
 
     def illumination(self) -> np.ndarray:
         """(w, 3) light falling on the ground below recent bursts."""

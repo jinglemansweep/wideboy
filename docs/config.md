@@ -190,7 +190,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (40)
+#### Available effects (41)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -203,6 +203,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | candles | calm, festive | sunset |
 | cityscape | dark, energetic, nostalgic | neon |
 | conveyor | linear, retro | neon |
+| countdown | calm, newyear | neon |
 | crackers | energetic, festive | sunset |
 | encounters | calm, nostalgic, retro | neon |
 | equalizer | energetic, retro | neon |
@@ -572,3 +573,31 @@ actions:
     target:
       entity_id: switch.wideboy_occasion_newyear
 ```
+
+The `countdown` effect reads the Pi's local clock, so set the Pi's timezone.
+Rotation may not be on it at midnight, so pin it for the last few minutes of
+the year and hand back to rotation once the celebration is over:
+
+```yaml
+# Automation: show the countdown from 23:55 on 31 Dec to 00:30 on 1 Jan
+triggers:
+  - trigger: time
+    at: "23:55:00"
+    id: start
+  - trigger: time
+    at: "00:30:00"
+    id: stop
+conditions:
+  - condition: template
+    value_template: >-
+      {{ (now().month, now().day) in [(12, 31), (1, 1)] }}
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.wideboy_effect
+    data:
+      option: "{{ 'countdown' if trigger.id == 'start' else 'auto' }}"
+```
+
+Widgets draw on top of the background, so for an uncluttered view at midnight
+switch to a scene without the tile grid.

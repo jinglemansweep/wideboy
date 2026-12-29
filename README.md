@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-40 procedural background effects with tag-based selection and auto-rotation.
+41 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -69,6 +69,12 @@ A city skyline at night, scrolling past in three layers of depth. Far towers fad
 ![conveyor](docs/screenshots/conveyor.png)
 
 A night shift on a little factory production line. The belt moves each part one station along, then pauses while every station works at once. A hopper drops a blank, and a press slams down and stamps it into a gear, a tin, a toy duck, a ball or a robot in a burst of sparks. A booth sprays it with paint, it glows under a drying lamp, and a laser scanner sweeps it while a stack light shows green or red. Rejects drop through a trapdoor into a bin under a spinning red beacon. An overhead gantry picks the good parts off the end and packs them into a crate, and a full crate is lidded and slides away for an empty one. Tags: `linear`, `retro`. Palette: `neon`.
+
+### Countdown
+
+![countdown](docs/screenshots/countdown.png)
+
+A live countdown to midnight on New Year's Eve, read from the Pi's local clock: a glowing `N DAYS HH:MM:SS` until the new year, a pulsing seconds count through the last minute, and a huge digit that pops with every tick of the final ten seconds while fireworks build in the background. At midnight a volley of fireworks and confetti brings up a colour-cycling, bouncing "HAPPY NEW YEAR" for the first hour of 1 January, then it starts counting to the next year. Tags: `newyear`, `calm`. Palette: `neon`.
 
 ### Crackers
 
@@ -258,7 +264,7 @@ Night swell rolling in from the horizon under a low moon. Swells grow as they ne
 
 ## Features
 
-- **40 procedural effects** with tag-based selection and auto-rotation
+- **41 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Occasion switches**: festive, New Year (or any seasonal) effects only rotate while their HA switch is on
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
@@ -296,7 +302,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (40 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (41 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim

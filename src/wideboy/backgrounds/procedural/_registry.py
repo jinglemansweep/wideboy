@@ -18,6 +18,7 @@ from .bubbles import bubbles
 from .candles import candles
 from .cityscape import cityscape
 from .conveyor import conveyor
+from .countdown import countdown
 from .crackers import crackers
 from .encounters import encounters
 from .equalizer import equalizer
@@ -93,6 +94,7 @@ EFFECTS = {
     candles.name: candles,
     encounters.name: encounters,
     fireworks.name: fireworks,
+    countdown.name: countdown,
 }
 
 

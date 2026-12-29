@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 import argparse
 import os
+from datetime import datetime
 from pathlib import Path
 
 import pygame
@@ -40,10 +41,21 @@ def main() -> None:
         bg = ProceduralBackground({"effect": name, "speed": 1.0})
 
         dt = 1.0 / FPS
-        at = EFFECTS[name].capture_at or DURATION
-        for _ in range(int(round(at * FPS))):
-            bg.update(dt)
-            bg.render(surface)
+        effect = EFFECTS[name]
+        at = effect.capture_at or DURATION
+        frames = int(round(at * FPS))
+        elapsed = [0.0]
+        if effect.capture_wall_time is not None:
+            # Freeze the wall clock so the shot lands at capture_wall_time
+            start = datetime.fromisoformat(effect.capture_wall_time).timestamp() - frames * dt
+            effect.now = lambda start=start, elapsed=elapsed: start + elapsed[0]
+        try:
+            for _ in range(frames):
+                elapsed[0] += dt
+                bg.update(dt)
+                bg.render(surface)
+        finally:
+            effect.__dict__.pop("now", None)
         path = OUT_DIR / f"{name}.png"
         arr = pygame.surfarray.array3d(surface).transpose(1, 0, 2)
         Image.fromarray(arr).save(path)
