@@ -204,9 +204,10 @@ class _ReactionEffect(Effect):
             self._next_seed = self._rng.uniform(self._SEED_MIN, self._SEED_MAX)
             # Drop seeds into the quietest eighth of the panel
             gw = self._gw
-            seg = max(1, gw // 8)
+            nseg = min(8, gw)
+            seg = gw // nseg
             act = self._v[1:-1, 1 : gw + 1].sum(axis=0)
-            act = act[: seg * 8].reshape(8, seg).sum(axis=1)
+            act = act[: seg * nseg].reshape(nseg, seg).sum(axis=1)
             q = int(np.argmin(act))
             self._seed(n=int(self._rng.randint(3, 6)), size=3, x_lo=q * seg, x_hi=(q + 1) * seg)
 
