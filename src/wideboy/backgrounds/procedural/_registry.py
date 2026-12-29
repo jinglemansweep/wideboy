@@ -23,6 +23,7 @@ from .encounters import encounters
 from .equalizer import equalizer
 from .fairylights import fairylights
 from .fireplace import fireplace
+from .fireworks import fireworks
 from .flappy import flappy
 from .gradient import gradient_scroll
 from .life import life
@@ -91,6 +92,7 @@ EFFECTS = {
     snowballs.name: snowballs,
     candles.name: candles,
     encounters.name: encounters,
+    fireworks.name: fireworks,
 }
 
 

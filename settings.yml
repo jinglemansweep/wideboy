@@ -82,4 +82,4 @@ effect_tags: {}
 # Tags for effects that only suit certain times of year. Each gets an on/off
 # switch in Home Assistant; an effect with occasion tags only rotates while at
 # least one of them is on. Effects without occasion tags are unaffected.
-occasion_tags: [festive]
+occasion_tags: [festive, newyear]

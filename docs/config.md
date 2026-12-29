@@ -49,7 +49,7 @@ the project root. That is the working directory, or `--root <dir>`.
 | `mqtt.device_name` | `Wideboy LED Display` | HA device name |
 | `notification.duration` | `30` | Seconds a notification stays on screen |
 | `effect_tags` | `{}` | Extra tags per effect (see [Custom effect tags](#custom-effect-tags)) |
-| `occasion_tags` | `[festive]` | Tags that get an on/off switch in HA (see [Occasion tags](#occasion-tags)) |
+| `occasion_tags` | `[festive, newyear]` | Tags that get an on/off switch in HA (see [Occasion tags](#occasion-tags)) |
 
 ## Startup defaults and MQTT restore
 
@@ -186,11 +186,11 @@ backgrounds:
 #### Available tags
 
 `abstract`, `calm`, `dark`, `energetic`, `festive`, `game`, `geometric`,
-`linear`, `liquid`, `nature`, `nostalgic`, `particle`, `retro`
+`linear`, `liquid`, `nature`, `newyear`, `nostalgic`, `particle`, `retro`
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (39)
+#### Available effects (40)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -208,6 +208,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | equalizer | energetic, retro | neon |
 | fairylights | calm, festive | neon |
 | fireplace | calm, festive, nostalgic | sunset |
+| fireworks | energetic, newyear | neon |
 | flappy | game, retro | neon |
 | gradient | abstract, calm | ocean |
 | life | abstract, calm, geometric, retro | neon |
@@ -293,10 +294,11 @@ effect_tags:
 
 Some effects only suit certain times of year. List those tags in
 `occasion_tags`, and each one gets an on/off switch in Home Assistant
-(for example `switch.wideboy_occasion_festive`):
+(for example `switch.wideboy_occasion_festive`). The defaults are `festive`
+(the Christmas effects) and `newyear` (fireworks and the New Year countdown):
 
 ```yaml
-occasion_tags: [festive, halloween, winter]
+occasion_tags: [festive, newyear, halloween, winter]
 ```
 
 The rule:
@@ -552,4 +554,21 @@ actions:
       switch.turn_{{ 'on' if d >= 1201 or d <= 106 else 'off' }}
     target:
       entity_id: switch.wideboy_occasion_festive
+```
+
+The same for New Year, from 31 Dec to 1 Jan:
+
+```yaml
+# Automation: runs daily, New Year on from 31 Dec to 1 Jan
+triggers:
+  - trigger: time
+    at: "00:01:00"
+  - trigger: homeassistant
+    event: start
+actions:
+  - action: >-
+      {% set d = now().month * 100 + now().day %}
+      switch.turn_{{ 'on' if d >= 1231 or d <= 101 else 'off' }}
+    target:
+      entity_id: switch.wideboy_occasion_newyear
 ```

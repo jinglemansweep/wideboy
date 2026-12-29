@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-39 procedural background effects with tag-based selection and auto-rotation.
+40 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -99,6 +99,12 @@ Strings of Christmas bulbs and warm LED wire draped in swaying catenaries over s
 ![fireplace](docs/screenshots/fireplace.png)
 
 A cosy living room panorama: a snowy window between curtains, an armchair, a brick hearth with wreath, candles and swaying stockings over a crackling cellular fire, and a twinkling Christmas tree, all lit by flickering firelight. Logs crackle every few seconds, flaring the fire and popping embers onto the hearth, and a black cat sometimes wanders in to sit by the fire. Tags: `festive`, `calm`, `nostalgic`. Palette: `sunset`.
+
+### Fireworks
+
+![fireworks](docs/screenshots/fireworks.png)
+
+New Year fireworks over a night-time city skyline, reflected in a river. Rockets climb on sparking trails and burst as peonies (some two-colour), chrysanthemums, drooping gold willows, tilted rings, palms and strobing crackle shells, with matched pairs either side of the panel. The bursts leave drifting smoke and light up the rooftops beneath them, and every 45 seconds a finale fills the sky with a rapid volley of shells. Tags: `newyear`, `energetic`. Palette: `neon`.
 
 ### Flappy
 
@@ -252,9 +258,9 @@ Night swell rolling in from the horizon under a low moon. Swells grow as they ne
 
 ## Features
 
-- **39 procedural effects** with tag-based selection and auto-rotation
+- **40 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
-- **Occasion switches**: festive (or any seasonal) effects only rotate while their HA switch is on
+- **Occasion switches**: festive, New Year (or any seasonal) effects only rotate while their HA switch is on
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
 - **Live control** from HA: on/off, brightness, effect, palette, tag filter, speed, scene
 - **State survives restarts**: HA's last selections are restored from retained MQTT state
@@ -290,7 +296,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (39 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (40 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim
