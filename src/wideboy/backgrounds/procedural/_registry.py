@@ -38,6 +38,7 @@ from .polyhedrons import polyhedrons
 from .presents import presents
 from .primes import primes
 from .reaction import reaction
+from .reeltoreel import reeltoreel
 from .rings import rings
 from .santa import santa
 from .scanlines import scanlines
@@ -101,6 +102,7 @@ EFFECTS = {
     lavalamp.name: lavalamp,
     reaction.name: reaction,
     tunnel.name: tunnel,
+    reeltoreel.name: reeltoreel,
 }
 
 

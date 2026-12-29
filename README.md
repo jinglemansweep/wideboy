@@ -14,7 +14,7 @@ Displays a clock and Home Assistant entity tile grid over animated procedural ba
 
 ## Effects
 
-44 procedural background effects with tag-based selection and auto-rotation.
+45 procedural background effects with tag-based selection and auto-rotation.
 
 ### Airwolf
 
@@ -190,6 +190,12 @@ A machine counting up through the primes. Every whole number scrolls past on a t
 
 Gray-Scott reaction-diffusion growing coral, spots and worms. Two simulated chemicals feed and consume each other, growing organic patterns that split, branch and creep. The feed and kill rates vary along the panel and drift slowly, so one stretch breeds dividing spots while another grows coral or a labyrinth, each zone in its own shade, and the borders between them shift. Every so often fresh drops are seeded into the quietest stretch, and a dish that dies out or saturates is reseeded. A soft emboss makes the patterns read as raised wax. Tags: `abstract`, `calm`, `nature`. Palette: `ocean`.
 
+### Reel-to-Reel
+
+![reeltoreel](docs/screenshots/reeltoreel.png)
+
+A close-up of a sci-fi mainframe tape drive. Two metal reels fill the panel, cut off top and bottom, so the hubs almost reach full height. The brown tape pack shows through the flange windows. The drive plays, stops, rewinds and fast-forwards at random. One pack grows as the other empties, and the near-empty reel spins fastest. The tape runs down round guide rollers and across the head block. It brakes hard after a fast wind. Between the reels, a panel of indicator lamps blinks faster the harder the drive works, and lit mode lamps show the transport state. Tags: `calm`, `nostalgic`, `retro`. Palette: `sunset`.
+
 ### Rings
 
 ![rings](docs/screenshots/rings.png)
@@ -282,7 +288,7 @@ Night swell rolling in from the horizon under a low moon. Swells grow as they ne
 
 ## Features
 
-- **44 procedural effects** with tag-based selection and auto-rotation
+- **45 procedural effects** with tag-based selection and auto-rotation
 - **Custom tags** assignable to any effect via settings YAML for personalised groupings
 - **Occasion switches**: festive, New Year (or any seasonal) effects only rotate while their HA switch is on
 - **Home Assistant integration** via WebSocket (entity state) and MQTT (control)
@@ -320,7 +326,7 @@ wideboy/
     ├── config.py             # pydantic-settings models
     ├── display/              # emulator + hardware backends + remap
     ├── core/                 # controller, scene loader, factory, layer base, anchoring
-    ├── backgrounds/          # image, slideshow, gif, procedural (44 effects)
+    ├── backgrounds/          # image, slideshow, gif, procedural (45 effects)
     ├── widgets/              # clock, tile_grid
     ├── services/             # HA WebSocket + MQTT/HASS
     └── render/               # text, icons, palette, brightness, anim

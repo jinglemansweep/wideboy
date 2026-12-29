@@ -190,7 +190,7 @@ backgrounds:
 
 Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 
-#### Available effects (44)
+#### Available effects (45)
 
 | Effect | Tags | Default palette |
 |--------|------|-----------------|
@@ -223,6 +223,7 @@ Custom tags can be added via the [`effect_tags`](#custom-effect-tags) setting.
 | presents | calm, festive | ocean |
 | primes | calm, dark, geometric | neon |
 | reaction | abstract, calm, nature | ocean |
+| reeltoreel | calm, nostalgic, retro | sunset |
 | rings | calm, liquid, nature | sunset |
 | santa | calm, festive, nostalgic | ocean |
 | scanlines | dark, retro | neon |
